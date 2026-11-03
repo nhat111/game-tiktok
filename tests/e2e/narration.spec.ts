@@ -1,5 +1,5 @@
 import { test, expect, fixedTime } from "./fixture";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 
 test.use({
   launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] },
@@ -33,12 +33,12 @@ test("native Vietnamese narration endpoint returns playable WAV and rejects unkn
   request,
   temple,
 }) => {
+  test.skip(
+    process.platform !== "darwin",
+    "Native Linh synthesis is a macOS acceptance check.",
+  );
   const status = await (await request.get("/api/narrator")).json();
   expect(status.voice).toBe("Linh");
-  if (process.platform !== "darwin") {
-    expect(status.available).toBe(false);
-    return;
-  }
   expect(status.available).toBe(true);
   temple.engine.ingest({
     id: "native-gift",
@@ -99,7 +99,7 @@ test("narrator skips bootstrap, groups streaks, serializes voice and restores mu
   });
   temple.engine.ingest(gift("bootstrap"));
   let fetched = 0;
-  await page.route("**/api/narration/*.wav", async (route) => {
+  await page.route("**/api/narration/*/audio", async (route) => {
     fetched++;
     await route.fulfill({ contentType: "audio/wav", body: toneWave() });
   });
@@ -190,7 +190,7 @@ test("OBS auto audio handles its first snapshot and the first gift after a sessi
   request,
 }) => {
   let fetched = 0;
-  await page.route("**/api/narration/*.wav", async (route) => {
+  await page.route("**/api/narration/*/audio", async (route) => {
     fetched++;
     await route.fulfill({ contentType: "audio/wav", body: toneWave() });
   });
@@ -218,4 +218,131 @@ test("OBS auto audio handles its first snapshot and the first gift after a sessi
   await page.reload();
   await page.waitForTimeout(350);
   expect(fetched).toBe(2);
+});
+
+test("Windows voice selection persists and the common endpoint plays MP3", async ({
+  page,
+  request,
+  temple,
+}) => {
+  await page.route("**/api/narrator", (route) =>
+    route.fulfill({
+      json: {
+        available: true,
+        provider: "edge",
+        voice: "vi-VN-NamMinhNeural",
+        detail: "Giọng Edge đã cấu hình; cần kết nối Internet để đọc.",
+      },
+    }),
+  );
+  // A local, valid MP3 tests browser decoding without contacting the speech service.
+  const mp3 = readFileSync("apps/web/public/assets/music.mp3");
+  await page.route("**/api/narration/*/audio", (route) =>
+    route.fulfill({ contentType: "audio/mpeg", body: mp3 }),
+  );
+  await page.addInitScript(() => {
+    (window as any).mp3Starts = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (
+      ...args: Parameters<typeof start>
+    ) {
+      (window as any).mp3Starts++;
+      return start.apply(this, args);
+    };
+  });
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Cài đặt", exact: true }).click();
+  await page.getByLabel("Giọng đọc Windows").selectOption("vi-VN-HoaiMyNeural");
+  await page.getByRole("button", { name: "Lưu cài đặt", exact: true }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Cài đặt", exact: true }).click();
+  await expect(page.getByLabel("Giọng đọc Windows")).toHaveValue(
+    "vi-VN-HoaiMyNeural",
+  );
+  await page.goto("/game");
+  await page.getByRole("button", { name: "Bật âm thanh", exact: true }).click();
+  await request.post("/api/events", {
+    data: {
+      id: "mp3-gift",
+      type: "gift",
+      source: "mock",
+      timestamp: fixedTime,
+      user: { id: "mp3", name: "Thanh Huyền" },
+      giftId: "mock-linh-thach",
+      giftName: "Linh Thạch",
+      count: 1,
+      streakId: "mp3",
+      final: true,
+    },
+  });
+  await expect
+    .poll(() => page.evaluate(() => (window as any).mp3Starts))
+    .toBe(1);
+  await request.put("/api/settings", {
+    data: { ...temple.engine.snapshot().settings, narratorEnabled: false },
+  });
+});
+
+test("slow synthesis leaves a full playback window and disable still stops voice", async ({
+  page,
+  request,
+  temple,
+}) => {
+  await page.clock.install({ time: new Date(fixedTime) });
+  const mp3 = readFileSync("apps/web/public/assets/music.mp3");
+  let release!: () => void;
+  let requested = false;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/narration/*/audio", async (route) => {
+    requested = true;
+    await gate;
+    await route.fulfill({ contentType: "audio/mpeg", body: mp3 });
+  });
+  await page.addInitScript(() => {
+    (window as any).delayedVoiceActive = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (
+      ...args: Parameters<typeof start>
+    ) {
+      (window as any).delayedVoiceActive++;
+      this.addEventListener(
+        "ended",
+        () => (window as any).delayedVoiceActive--,
+        { once: true },
+      );
+      return start.apply(this, args);
+    };
+  });
+  await page.goto("/game");
+  await page.getByRole("button", { name: "Bật âm thanh", exact: true }).click();
+  await request.post("/api/events", {
+    data: {
+      id: "slow-gift",
+      type: "gift",
+      source: "mock",
+      timestamp: fixedTime,
+      user: { id: "slow", name: "Vân Tiêu" },
+      giftId: "mock-linh-thach",
+      giftName: "Linh Thạch",
+      count: 1,
+      streakId: "slow",
+      final: true,
+    },
+  });
+  await expect.poll(() => requested).toBe(true);
+  await page.clock.fastForward(14000);
+  release();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).delayedVoiceActive))
+    .toBe(1);
+  await page.clock.fastForward(2000);
+  expect(await page.evaluate(() => (window as any).delayedVoiceActive)).toBe(1);
+  await request.put("/api/settings", {
+    data: { ...temple.engine.snapshot().settings, narratorEnabled: false },
+  });
+  await expect
+    .poll(() => page.evaluate(() => (window as any).delayedVoiceActive))
+    .toBe(0);
 });

@@ -74,6 +74,19 @@ test("follow throttling, fallback name and legacy settings hydration survive res
     engine = new Engine(store, () => now);
     assert.equal(engine.snapshot().settings.narratorEnabled, true);
     assert.equal(engine.snapshot().settings.narratorVolume, 0.85);
+    assert.equal(
+      engine.snapshot().settings.narratorVoice,
+      "vi-VN-NamMinhNeural",
+    );
+    engine.updateSettings({
+      ...engine.snapshot().settings,
+      narratorVoice: "vi-VN-HoaiMyNeural",
+    });
+    engine = new Engine(store, () => now);
+    assert.equal(
+      engine.snapshot().settings.narratorVoice,
+      "vi-VN-HoaiMyNeural",
+    );
     now += 30000;
     engine.ingest(follow("f3"));
     assert.equal(engine.snapshot().announcements.length, 1);
@@ -88,15 +101,22 @@ test("narrator serializes, deduplicates, bounds queue, caches and recovers from 
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const narrator = new Narrator(
-    async (text) => {
+  const narrator = new Narrator({
+    contentType: "audio/wav",
+    effectiveVoice: () => "Linh",
+    status: async () => ({
+      available: true,
+      voice: "Linh",
+      detail: "ready",
+      provider: "native",
+    }),
+    synthesize: async (text) => {
       calls++;
       if (text === "hold") await gate;
       if (text === "fail") throw new Error("failure");
       return Buffer.from(text);
     },
-    async () => true,
-  );
+  });
   const a = (id: string, text = id): Announcement => ({
     id,
     text,
@@ -117,7 +137,7 @@ test("narrator serializes, deduplicates, bounds queue, caches and recovers from 
   await narrator.audio(a("0", "hold"));
   assert.equal(calls, 12);
   await assert.rejects(narrator.audio(a("failure", "fail")), /failure/);
-  assert.equal((await narrator.audio(a("later"))).toString(), "later");
+  assert.equal((await narrator.audio(a("later"))).bytes.toString(), "later");
   await narrator.close();
   await assert.rejects(narrator.audio(a("closed")), /unavailable/);
 });

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Sparkles, Heart, Eye, Users, Volume2, VolumeX } from "lucide-react";
 import {
+  actionLabels,
   nextMilestone,
+  type Action,
   type Snapshot,
 } from "../../../packages/shared/src/index.ts";
 import { TempleClient } from "./api";
@@ -68,6 +70,11 @@ export function TempleView({
   }, []);
 
   useEffect(() => {
+    if (
+      new URLSearchParams(location.search).has("capture") ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
     const timer = window.setInterval(
       () => setQuietTipIndex((current) => current + 1),
       10000,
@@ -134,6 +141,10 @@ export function TempleView({
     ? `${state!.audience.current!.toLocaleString("vi-VN")} người xem`
     : "Đang chờ số người xem";
 
+  const activeAction = freshCeremonies
+    .slice()
+    .reverse()
+    .find((c) => c.action in actionLabels);
   const eventAnnouncement = bestAnnouncement;
   const eventKind = activeTribulation
     ? "ceremony"
@@ -145,8 +156,10 @@ export function TempleView({
         ? "milestone"
         : eventAnnouncement
           ? "community"
-          : "quiet";
-  const activeCeremony = activeTribulation ?? activeMilestone;
+          : activeAction
+            ? "action"
+            : "quiet";
+  const activeCeremony = activeTribulation ?? activeMilestone ?? activeAction;
   let eventTitle = "";
   let eventText = "";
   if (activeTribulation) {
@@ -167,6 +180,9 @@ export function TempleView({
   } else if (eventAnnouncement) {
     eventTitle = "Truyền âm Linh Sơn";
     eventText = eventAnnouncement.text;
+  } else if (activeAction) {
+    eventTitle = activeAction.name;
+    eventText = `${actionLabels[activeAction.action as Action]}${activeAction.realmName ? ` · ${activeAction.realmName}` : ""}`;
   }
   const connectionLabel =
     state?.connector.mode === "tiktok"
@@ -293,13 +309,19 @@ export function TempleView({
                 </div>
               ) : (
                 <>
-                  <StreamThanks state={state} />
+                  <StreamThanks state={state} rotation={quietTipIndex} />
                   <p className="stream-comment-guide">
                     Bình luận bất kỳ để nhập môn · <b>!tu</b> vận công ·{" "}
                     <b>!dan</b> luyện đan
                     <span>
-                      <b>!dokiep</b> đột phá · <b>!phapbao</b> quà LIVE ·{" "}
-                      <b>!daotam</b> chờ duyệt
+                      {quietTipIndex % 2 === 0 ? (
+                        <>
+                          <b>!dokiep</b> đột phá · <b>!phapbao</b> quà LIVE ·{" "}
+                          <b>!daotam</b> chờ duyệt
+                        </>
+                      ) : (
+                        <>Tu luyện miễn phí · lời thề cần chưởng môn duyệt</>
+                      )}
                     </span>
                   </p>
                 </>

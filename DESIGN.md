@@ -23,7 +23,7 @@ colors:
 typography:
   display:
     fontFamily: '"Lora", serif'
-    fontSize: "6.3cqw"
+    fontSize: "4.6cqw"
     fontWeight: 500
     letterSpacing: "-0.025em"
   headline:
@@ -106,7 +106,9 @@ The aesthetic is guided by **Vân Ngọc & Kim Quang (Celadon Jade & Celestial G
 
 ## Cultivation Scene Contract
 - **Canvas Resolution**: Portrait `1080×1920` (9:16), `Phaser.AUTO`, `antialias: true`, `roundPixels: false`, target 60 FPS.
-- **Congregation**: Strict cap of **40 visible cultivators** arranged in an 8-row × 5-column perspective grid (`spread = 108 + row * 17`, `y = 1200 + row * 82`, `scale = 0.8 + row * 0.085`).
+- **Congregation**: Strict cap of **40 visible cultivators** arranged in an 8-row × 5-column perspective grid (`spread = 146 + row * 9`, `y = 1138 + row * 106`, frame display size `96 + row`). The restrained character size reserves a distinct nameplate lane below each seated row; opaque art extents, rather than transparent atlas margins, determine separation.
+- **Viewer HUD**: A fixed upper region, no more than 480 native pixels tall, contains title, LIVE/attendance/audience, slim progress, and one bounded information slot. A horizontal top-three board rotates every ten seconds; the same slot shows prioritized six-second events or approved two-line vow excerpts. No panels or dark vignette obscure the disciple floor. Admin retains five rows per board.
+- **Identity and motion**: Persistent 20px measured nameplates truncate to seat width. Initial/reconnected participants are seated immediately; new arrivals enter for 650ms and settle by 1100ms. Reduced motion settles immediately. Realm/action detail uses the upper event slot. Like/follow and action particles share the character seat coordinates.
 - **Cultivator Auras**: Disciples at Realm 3 (*Kim Đan*) and above radiate a subtle realm-tinted qi ring corresponding to `REALMS[realmIndex].color`.
 - **VFX Particle Pool**: Strict ceiling of **180 pooled particle sprites** (`this.particles`), initialized at scene creation with zero allocations per frame in `update()`.
 - **Camera Modes**:
@@ -124,6 +126,7 @@ All body copy, label text, and status tags meet or exceed WCAG AA contrast stand
 - Focus Ring Bronze-Gold (`#b58938`): Distinct outline offset 4px.
 
 ## Procedural WebAudio Soundscape
+- **Narration platforms**: macOS retains offline Linh WAV. Windows uses server-side Edge TTS, Nam Minh by default or Hoài My; it requires Internet and returns MP3. The shared browser endpoint is `/api/narration/:id/audio`.
 - **Audio Architecture**: 3 sub-buses (`ambient`, `effects`, `voice`) routed into a master limiter dynamics compressor.
 - **Music Ducking**: Automatic sidechain ducking down to `0.25` gain when Tiên Âm voice speaks.
 - **Bounded SFX Polyphony**: Max 10 active synth voices.

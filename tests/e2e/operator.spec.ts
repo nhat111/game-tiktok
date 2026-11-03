@@ -34,11 +34,15 @@ test("operator interactions synchronize game and overlay; reconnect takes a fres
   await page.getByLabel("Tên khách", { exact: true }).fill("Hàn Lập");
   await page.getByRole("button", { name: "Vận công !tu", exact: true }).click();
   await page.getByRole("button", { name: "Vận công !tu", exact: true }).click();
-  await page.getByRole("button", { name: "Độ kiếp !dokiep", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Độ kiếp !dokiep", exact: true })
+    .click();
   const note = overlay.locator(".offering-note");
   await expect(note).toContainText(/Đột phá Luyện Khí|Hộ trận cản lôi/);
   if ((await note.getByText("Hộ trận cản lôi").count()) > 0) {
-    await page.getByRole("button", { name: "Độ kiếp !dokiep", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Độ kiếp !dokiep", exact: true })
+      .click();
   }
   await expect(note).toContainText("Đột phá Luyện Khí!");
 });
@@ -197,7 +201,7 @@ test("native scene, close-up, desktop and mobile match inspected visual baseline
   await page.goto("/overlay?capture=1");
   await page.waitForFunction(() => window.__TEMPLE_STATS__?.ready);
   await page.evaluate(() => document.fonts.ready);
-  await expect(page).toHaveScreenshot("temple-wide.png", {
+  await expect.soft(page).toHaveScreenshot("temple-wide.png", {
     animations: "disabled",
   });
   temple.engine.updateSettings({
@@ -205,7 +209,7 @@ test("native scene, close-up, desktop and mobile match inspected visual baseline
     camera: "close",
   });
   await page.waitForTimeout(100);
-  await expect(page).toHaveScreenshot("temple-close.png", {
+  await expect.soft(page).toHaveScreenshot("temple-close.png", {
     animations: "disabled",
   });
   temple.engine.updateSettings({
@@ -216,7 +220,7 @@ test("native scene, close-up, desktop and mobile match inspected visual baseline
   await page.goto("/admin?capture=1");
   await page.waitForFunction(() => window.__TEMPLE_STATS__?.ready);
   await page.evaluate(() => document.fonts.ready);
-  await expect(page).toHaveScreenshot("admin-desktop.png", {
+  await expect.soft(page).toHaveScreenshot("admin-desktop.png", {
     fullPage: true,
     mask: [page.locator(".preview-footer>span:last-child")],
   });
@@ -229,7 +233,7 @@ test("native scene, close-up, desktop and mobile match inspected visual baseline
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await expect(page).toHaveScreenshot("admin-mobile.png", {
+  await expect.soft(page).toHaveScreenshot("admin-mobile.png", {
     fullPage: true,
     mask: [page.locator(".preview-footer>span:last-child")],
   });

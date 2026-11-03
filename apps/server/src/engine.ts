@@ -253,7 +253,9 @@ export class Engine {
         const breakthroughChance = next
           ? Math.min(
               1,
-              Number((next.baseChance + c.pityBonus + c.hoPhapBonus).toFixed(4)),
+              Number(
+                (next.baseChance + c.pityBonus + c.hoPhapBonus).toFixed(4),
+              ),
             )
           : 1;
         return {
@@ -868,9 +870,9 @@ export class Engine {
         }
       } else if (event.type === "like") {
         s.totals.likes += event.count;
-        this.ceremony("like", event.user.name, 1, event.count);
+        this.ceremony("like", event.user.name, 1, event.count, event.user.id);
       } else if (event.type === "follow") {
-        this.ceremony("follow", event.user.name, 1);
+        this.ceremony("follow", event.user.name, 1, 1, event.user.id);
         const key = JSON.stringify([event.source, event.user.id]);
         if (
           event.source === s.session.source &&
@@ -938,7 +940,9 @@ export class Engine {
       crossed.push(latestRepeat);
     const newMilestones = crossed.filter(
       (n) =>
-        n > previousProgress && n <= currentProgress && !s.milestones.includes(n),
+        n > previousProgress &&
+        n <= currentProgress &&
+        !s.milestones.includes(n),
     );
     s.milestones.push(...newMilestones);
     s.milestones = [

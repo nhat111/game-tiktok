@@ -10,7 +10,9 @@ const loopSamples = Math.round(LOOP_DURATION * SAMPLE_RATE);
 const xfadeSamples = Math.round(XFADE_DURATION * SAMPLE_RATE);
 const totalSamples = Math.round(TOTAL_DURATION * SAMPLE_RATE);
 
-console.log(`Synthesizing Xianxia Ambient Track: ${LOOP_DURATION}s seamless loop @ ${SAMPLE_RATE}Hz...`);
+console.log(
+  `Synthesizing Xianxia Ambient Track: ${LOOP_DURATION}s seamless loop @ ${SAMPLE_RATE}Hz...`,
+);
 
 // Stereo sample buffers (working in float64 for precision and headroom)
 const left = new Float64Array(totalSamples);
@@ -19,24 +21,24 @@ const right = new Float64Array(totalSamples);
 // Pentatonic scale note frequencies (D Major Pentatonic: D, E, F#, A, B)
 const NOTES = {
   D2: 73.416,
-  A2: 110.000,
+  A2: 110.0,
   D3: 146.832,
   E3: 164.814,
   Fs3: 184.997,
-  A3: 220.000,
+  A3: 220.0,
   B3: 246.942,
   D4: 293.665,
   E4: 329.628,
   Fs4: 369.994,
-  A4: 440.000,
+  A4: 440.0,
   B4: 493.883,
-  D5: 587.330,
+  D5: 587.33,
   E5: 659.255,
   Fs5: 739.989,
-  A5: 880.000,
+  A5: 880.0,
   B5: 987.767,
   D6: 1174.659,
-  E6: 1318.510,
+  E6: 1318.51,
   Fs6: 1479.978,
 };
 
@@ -59,11 +61,21 @@ for (let i = 0; i < totalSamples; i++) {
   const breath = 0.8 + 0.2 * Math.sin(2 * Math.PI * (t / 9.6));
 
   // Drone partials with gentle micro-detuning between L and R for deep spatial mist
-  const d2L = Math.sin(2 * Math.PI * 73.32 * t) + 0.35 * Math.sin(2 * Math.PI * 146.64 * t) + 0.15 * Math.sin(2 * Math.PI * 219.96 * t);
-  const a2L = 0.5 * Math.sin(2 * Math.PI * 109.85 * t) + 0.18 * Math.sin(2 * Math.PI * 219.70 * t);
+  const d2L =
+    Math.sin(2 * Math.PI * 73.32 * t) +
+    0.35 * Math.sin(2 * Math.PI * 146.64 * t) +
+    0.15 * Math.sin(2 * Math.PI * 219.96 * t);
+  const a2L =
+    0.5 * Math.sin(2 * Math.PI * 109.85 * t) +
+    0.18 * Math.sin(2 * Math.PI * 219.7 * t);
 
-  const d2R = Math.sin(2 * Math.PI * 73.52 * t) + 0.35 * Math.sin(2 * Math.PI * 147.04 * t) + 0.15 * Math.sin(2 * Math.PI * 220.56 * t);
-  const a2R = 0.5 * Math.sin(2 * Math.PI * 110.15 * t) + 0.18 * Math.sin(2 * Math.PI * 220.30 * t);
+  const d2R =
+    Math.sin(2 * Math.PI * 73.52 * t) +
+    0.35 * Math.sin(2 * Math.PI * 147.04 * t) +
+    0.15 * Math.sin(2 * Math.PI * 220.56 * t);
+  const a2R =
+    0.5 * Math.sin(2 * Math.PI * 110.15 * t) +
+    0.18 * Math.sin(2 * Math.PI * 220.3 * t);
 
   const droneGain = 0.11 * breath;
   left[i] += (d2L + a2L) * droneGain;
@@ -105,11 +117,12 @@ for (const phrase of xiaoPhrases) {
 
     // Bamboo flute timbre: warm fundamental + mellow odd/even harmonics
     const phase = 2 * Math.PI * currentFreq * tNote;
-    let wave = Math.sin(phase)
-      + 0.32 * Math.sin(2 * phase)
-      + 0.14 * Math.sin(3 * phase)
-      + 0.05 * Math.sin(4 * phase)
-      + 0.02 * Math.sin(5 * phase);
+    let wave =
+      Math.sin(phase) +
+      0.32 * Math.sin(2 * phase) +
+      0.14 * Math.sin(3 * phase) +
+      0.05 * Math.sin(4 * phase) +
+      0.02 * Math.sin(5 * phase);
 
     // Subtle breath air noise mixed at low level
     const breathNoise = rand() * 0.035;
@@ -144,21 +157,21 @@ const guzhengRawR = new Float64Array(totalSamples);
 const guzhengNotes = [
   { t: 1.0, note: NOTES.D3, pan: -0.25, vel: 0.85 },
   { t: 3.8, note: NOTES.A3, pan: 0.15, vel: 0.75 },
-  { t: 5.2, note: NOTES.D4, pan: -0.10, vel: 0.80 },
+  { t: 5.2, note: NOTES.D4, pan: -0.1, vel: 0.8 },
   { t: 8.8, note: NOTES.Fs4, pan: 0.28, vel: 0.88 },
-  { t: 11.0, note: NOTES.A4, pan: -0.20, vel: 0.90 },
+  { t: 11.0, note: NOTES.A4, pan: -0.2, vel: 0.9 },
   { t: 14.8, note: NOTES.E4, pan: 0.22, vel: 0.78 },
   { t: 17.2, note: NOTES.D4, pan: -0.12, vel: 0.75 },
-  { t: 20.8, note: NOTES.B3, pan: 0.10, vel: 0.82 },
+  { t: 20.8, note: NOTES.B3, pan: 0.1, vel: 0.82 },
   { t: 24.2, note: NOTES.D3, pan: -0.22, vel: 0.85 },
   { t: 26.0, note: NOTES.A3, pan: 0.18, vel: 0.75 },
-  { t: 28.5, note: NOTES.D4, pan: -0.10, vel: 0.82 },
+  { t: 28.5, note: NOTES.D4, pan: -0.1, vel: 0.82 },
   { t: 31.2, note: NOTES.Fs4, pan: 0.25, vel: 0.88 },
   { t: 33.0, note: NOTES.A4, pan: -0.22, vel: 0.92 },
-  { t: 36.8, note: NOTES.B4, pan: 0.30, vel: 0.80 },
+  { t: 36.8, note: NOTES.B4, pan: 0.3, vel: 0.8 },
   { t: 39.2, note: NOTES.A4, pan: -0.15, vel: 0.82 },
-  { t: 42.5, note: NOTES.E4, pan: 0.20, vel: 0.78 },
-  { t: 44.4, note: NOTES.Fs4, pan: -0.12, vel: 0.80 },
+  { t: 42.5, note: NOTES.E4, pan: 0.2, vel: 0.78 },
+  { t: 44.4, note: NOTES.Fs4, pan: -0.12, vel: 0.8 },
   { t: 47.0, note: NOTES.D4, pan: 0.15, vel: 0.85 }, // tail echoes into 0s
 ];
 
@@ -199,8 +212,8 @@ for (const p of guzhengNotes) {
 }
 
 // Guzheng simulated temple mountain echo (dual tap: 380ms & 760ms, feedback 0.28)
-const delay1Samples = Math.round(0.380 * SAMPLE_RATE);
-const delay2Samples = Math.round(0.760 * SAMPLE_RATE);
+const delay1Samples = Math.round(0.38 * SAMPLE_RATE);
+const delay2Samples = Math.round(0.76 * SAMPLE_RATE);
 const feedback = 0.28;
 
 const guzhengEchoL = new Float64Array(totalSamples);
@@ -211,10 +224,14 @@ for (let i = 0; i < totalSamples; i++) {
   let inR = guzhengRawR[i];
 
   if (i >= delay1Samples) {
-    inL += guzhengEchoL[i - delay1Samples] * feedback * 0.85 + guzhengEchoR[i - delay1Samples] * feedback * 0.15;
+    inL +=
+      guzhengEchoL[i - delay1Samples] * feedback * 0.85 +
+      guzhengEchoR[i - delay1Samples] * feedback * 0.15;
   }
   if (i >= delay2Samples) {
-    inR += guzhengEchoR[i - delay2Samples] * feedback * 0.85 + guzhengEchoL[i - delay2Samples] * feedback * 0.15;
+    inR +=
+      guzhengEchoR[i - delay2Samples] * feedback * 0.85 +
+      guzhengEchoL[i - delay2Samples] * feedback * 0.15;
   }
 
   guzhengEchoL[i] = inL;
@@ -249,11 +266,14 @@ for (const c of chimes) {
 
     // Inharmonic jade bell partials: f0, 2.76*f0, 5.40*f0, 8.92*f0
     const p1 = Math.sin(2 * Math.PI * c.freq * t) * Math.exp(-t * 0.75);
-    const p2 = 0.42 * Math.sin(2 * Math.PI * (c.freq * 2.76) * t) * Math.exp(-t * 2.1);
-    const p3 = 0.22 * Math.sin(2 * Math.PI * (c.freq * 5.40) * t) * Math.exp(-t * 4.2);
-    const p4 = 0.10 * Math.sin(2 * Math.PI * (c.freq * 8.92) * t) * Math.exp(-t * 7.5);
+    const p2 =
+      0.42 * Math.sin(2 * Math.PI * (c.freq * 2.76) * t) * Math.exp(-t * 2.1);
+    const p3 =
+      0.22 * Math.sin(2 * Math.PI * (c.freq * 5.4) * t) * Math.exp(-t * 4.2);
+    const p4 =
+      0.1 * Math.sin(2 * Math.PI * (c.freq * 8.92) * t) * Math.exp(-t * 7.5);
 
-    const chimeWave = (p1 + p2 + p3 + p4);
+    const chimeWave = p1 + p2 + p3 + p4;
     const chimeGain = 0.075 * c.vel;
     const panL = 0.5 * (1 - c.pan);
     const panR = 0.5 * (1 + c.pan);
@@ -266,7 +286,9 @@ for (const c of chimes) {
 // -------------------------------------------------------------
 // SEAMLESS LOOP CROSSFADE (3.0s equal-power crossfade)
 // -------------------------------------------------------------
-console.log("- Performing 3.0s equal-power cosine crossfade for seamless looping...");
+console.log(
+  "- Performing 3.0s equal-power cosine crossfade for seamless looping...",
+);
 
 for (let i = 0; i < xfadeSamples; i++) {
   const norm = i / xfadeSamples;
@@ -289,11 +311,13 @@ let peak = 0;
 for (let i = 0; i < loopSamples; i++) {
   peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]));
 }
-console.log(`  Raw unnormalized peak: ${peak.toFixed(4)} (${(20 * Math.log10(peak)).toFixed(2)} dBFS)`);
+console.log(
+  `  Raw unnormalized peak: ${peak.toFixed(4)} (${(20 * Math.log10(peak)).toFixed(2)} dBFS)`,
+);
 
 // Target -6 dBFS peak = 10^(-6/20) = 0.501187
 const targetPeak = Math.pow(10, -6.0 / 20);
-const normScale = peak > 0 ? (targetPeak / peak) : 1.0;
+const normScale = peak > 0 ? targetPeak / peak : 1.0;
 
 let sumSquares = 0;
 for (let i = 0; i < loopSamples; i++) {
@@ -303,8 +327,12 @@ for (let i = 0; i < loopSamples; i++) {
 }
 const rms = Math.sqrt(sumSquares / (loopSamples * 2));
 const rmsDb = 20 * Math.log10(rms);
-console.log(`  Normalized peak: ${(20 * Math.log10(targetPeak)).toFixed(2)} dBFS`);
-console.log(`  Integrated stereo RMS: ${rmsDb.toFixed(2)} dBFS (~-20 LUFS target range)`);
+console.log(
+  `  Normalized peak: ${(20 * Math.log10(targetPeak)).toFixed(2)} dBFS`,
+);
+console.log(
+  `  Integrated stereo RMS: ${rmsDb.toFixed(2)} dBFS (~-20 LUFS target range)`,
+);
 
 // -------------------------------------------------------------
 // ENCODE TO 16-BIT PCM WAV & MP3 via FFMPEG
@@ -333,8 +361,10 @@ for (let i = 0; i < loopSamples; i++) {
   const sampleL = Math.max(-1, Math.min(1, left[i]));
   const sampleR = Math.max(-1, Math.min(1, right[i]));
 
-  const intL = sampleL < 0 ? Math.round(sampleL * 32768) : Math.round(sampleL * 32767);
-  const intR = sampleR < 0 ? Math.round(sampleR * 32768) : Math.round(sampleR * 32767);
+  const intL =
+    sampleL < 0 ? Math.round(sampleL * 32768) : Math.round(sampleL * 32767);
+  const intR =
+    sampleR < 0 ? Math.round(sampleR * 32768) : Math.round(sampleR * 32767);
 
   wavBuffer.writeInt16LE(Math.max(-32768, Math.min(32767, intL)), offset);
   wavBuffer.writeInt16LE(Math.max(-32768, Math.min(32767, intR)), offset + 2);
@@ -342,23 +372,37 @@ for (let i = 0; i < loopSamples; i++) {
 }
 
 const tmpWavPath = "/tmp/tu-tien-ambient.wav";
-const outMp3Path = new URL("../apps/web/public/assets/music.mp3", import.meta.url).pathname;
+const outMp3Path = new URL(
+  "../apps/web/public/assets/music.mp3",
+  import.meta.url,
+).pathname;
 
 writeFileSync(tmpWavPath, wavBuffer);
-console.log(`  Wrote ${(wavBuffer.length / (1024 * 1024)).toFixed(2)} MB PCM WAV.`);
+console.log(
+  `  Wrote ${(wavBuffer.length / (1024 * 1024)).toFixed(2)} MB PCM WAV.`,
+);
 
 console.log(`- Encoding to 192kbps CBR MP3 via ffmpeg...`);
-execFileSync("/opt/homebrew/bin/ffmpeg", [
-  "-y",
-  "-i", tmpWavPath,
-  "-codec:a", "libmp3lame",
-  "-b:a", "192k",
-  outMp3Path,
-], { stdio: "inherit" });
+execFileSync(
+  "/opt/homebrew/bin/ffmpeg",
+  [
+    "-y",
+    "-i",
+    tmpWavPath,
+    "-codec:a",
+    "libmp3lame",
+    "-b:a",
+    "192k",
+    outMp3Path,
+  ],
+  { stdio: "inherit" },
+);
 
 try {
   unlinkSync(tmpWavPath);
 } catch {}
 
 const stats = statSync(outMp3Path);
-console.log(`✓ Generated ${outMp3Path}: ${(stats.size / 1024).toFixed(1)} KB (target > 500 KB)`);
+console.log(
+  `✓ Generated ${outMp3Path}: ${(stats.size / 1024).toFixed(1)} KB (target > 500 KB)`,
+);

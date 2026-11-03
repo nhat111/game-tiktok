@@ -2,9 +2,10 @@ import type { Announcement } from "../../../packages/shared/src/index.ts";
 
 const MAX_QUEUE = 12;
 const MAX_AGE_MS = 20_000;
-const TIMEOUT_MS = 15_000;
+const LOAD_TIMEOUT_MS = 15_000;
+const PLAYBACK_TIMEOUT_MS = 30_000;
 
-/** Serial local WAV playback on the dedicated voice bus. */
+/** Serial WAV/MP3 playback on the dedicated voice bus. */
 export class Narrator {
   private queue: Announcement[] = [];
   private seen = new Set<string>();
@@ -103,10 +104,10 @@ export class Narrator {
   private async play(item: Announcement) {
     const task = ++this.task;
     const controller = (this.controller = new AbortController());
-    const timeout = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
+    let timeout = window.setTimeout(() => controller.abort(), LOAD_TIMEOUT_MS);
     try {
       const response = await fetch(
-        `/api/narration/${encodeURIComponent(item.id)}.wav`,
+        `/api/narration/${encodeURIComponent(item.id)}/audio`,
         { signal: controller.signal },
       );
       if (!response.ok) throw new Error(`Narration HTTP ${response.status}`);
@@ -124,7 +125,12 @@ export class Narrator {
         this.serverNow() - item.at > MAX_AGE_MS
       )
         return;
+      window.clearTimeout(timeout);
       if (this.context.state !== "running") return;
+      timeout = window.setTimeout(
+        () => controller.abort(),
+        PLAYBACK_TIMEOUT_MS,
+      );
       const source = this.context.createBufferSource();
       this.source = source;
       source.buffer = buffer;
@@ -153,7 +159,7 @@ export class Narrator {
       });
     } catch (error) {
       if ((error as Error).name !== "AbortError")
-        console.warn("Local narration unavailable", error);
+        console.warn("Narration unavailable", error);
     } finally {
       window.clearTimeout(timeout);
       if (this.controller === controller) this.controller = undefined;

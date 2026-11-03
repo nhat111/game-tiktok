@@ -141,9 +141,14 @@ export const test = base.extend<{
   request: ReturnType<typeof makeApiCaller>;
 }>({
   temple: async ({}, use) => {
+    const startedAt = Date.now();
     const temple = createTempleApp(
       ":memory:",
-      process.env.TEMPLE_BENCHMARK === "1" ? Date.now : () => fixedTime,
+      // Fixed calendar origin with elapsed time: fresh events stay fresh after
+      // long operator flows, while capture=1 freezes the visual animation clock.
+      process.env.TEMPLE_BENCHMARK === "1"
+        ? Date.now
+        : () => fixedTime + Date.now() - startedAt,
     );
     temple.app.use(express.static(resolve("dist/web")));
     temple.app.get("/{*path}", (_req, res) =>

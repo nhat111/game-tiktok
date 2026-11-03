@@ -103,10 +103,7 @@ export class Soundscape {
     }
 
     for (const ceremony of newCeremonies) {
-      if (
-        this.active &&
-        Math.abs(state.serverTime - ceremony.at) < 2500
-      ) {
+      if (this.active && Math.abs(state.serverTime - ceremony.at) < 2500) {
         this.playCeremonySfx(ceremony);
       }
     }
@@ -231,8 +228,9 @@ export class Soundscape {
 
       case "milestone":
       case "audience-milestone":
-        // Deep D3 (146.83Hz) sect Dharma bell + ascending pentatonic flourish
+        // Deep D3 (146.83Hz) sect Dharma bell + ascending pentatonic flourish + celestial crane call
         this.playDharmaBellFlourish(detune);
+        this.playCraneCall(detune);
         break;
 
       case "like":
@@ -302,7 +300,7 @@ export class Soundscape {
     osc2.frequency.setValueAtTime(freq2, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.20, now + 0.015);
+    gain.gain.linearRampToValueAtTime(0.2, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
 
     osc1.connect(gain);
@@ -322,33 +320,123 @@ export class Soundscape {
     };
   }
 
-  /** Shimmering sword-light harmonic glide */
-  private playSwordShimmer(detune: number) {
+  /** Shimmering sword-light harmonic glide with crystalline resonance */
+  public playSwordShimmer(detune: number = 1) {
     if (!this.context || !this.effects || this.voices >= 10) return;
     const ctx = this.context;
     this.voices++;
 
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
+    const sheen = ctx.createOscillator();
     const gain = ctx.createGain();
+    const sheenGain = ctx.createGain();
 
+    // Primary blade fundamental: A4 (440Hz) -> E5 (659.25Hz) -> A5 (880Hz)
     osc.type = "triangle";
     osc.frequency.setValueAtTime(440 * detune, now);
     osc.frequency.exponentialRampToValueAtTime(659.25 * detune, now + 0.15);
     osc.frequency.exponentialRampToValueAtTime(880 * detune, now + 0.35);
 
+    // Crystalline blade sheen harmonic: E6 (1318.5Hz) -> A6 (1760Hz)
+    sheen.type = "sine";
+    sheen.frequency.setValueAtTime(1318.5 * detune, now);
+    sheen.frequency.exponentialRampToValueAtTime(1760 * detune, now + 0.25);
+
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+
+    sheenGain.gain.setValueAtTime(0.0001, now);
+    sheenGain.gain.linearRampToValueAtTime(0.07, now + 0.02);
+    sheenGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+
+    osc.connect(gain);
+    sheen.connect(sheenGain);
+    sheenGain.connect(gain);
+    gain.connect(this.effects);
+
+    osc.start(now);
+    sheen.start(now);
+    osc.stop(now + 0.9);
+    sheen.stop(now + 0.7);
+
+    osc.onended = () => {
+      osc.disconnect();
+      sheen.disconnect();
+      sheenGain.disconnect();
+      gain.disconnect();
+      this.voices--;
+    };
+  }
+
+  /**
+   * Celestial Crane (Tiên Hạc) call: ethereal high reed/flute timbre echoing across mountain peaks.
+   * Uses pentatonic soaring melody (A5 -> D6) with gentle vibrato and lingering resonance.
+   */
+  public playCraneCall(detune: number = 1) {
+    if (!this.context || !this.effects || this.voices >= 10) return;
+    const ctx = this.context;
+    this.voices++;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const oscHarmonic = ctx.createOscillator();
+    const vibrato = ctx.createOscillator();
+    const vibratoGain = ctx.createGain();
+    const gain = ctx.createGain();
+
+    // Crane call pitch gesture: A5 (880Hz) rising gracefully to D6 (1174.66Hz)
+    const baseFreq = 880 * detune;
+    const peakFreq = 1174.66 * detune;
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(peakFreq, now + 0.12);
+    osc.frequency.exponentialRampToValueAtTime(peakFreq * 0.98, now + 0.45);
+
+    // Subtle breath/reed harmonic (second harmonic with soft presence)
+    oscHarmonic.type = "triangle";
+    oscHarmonic.frequency.setValueAtTime(baseFreq * 2, now);
+    oscHarmonic.frequency.exponentialRampToValueAtTime(
+      peakFreq * 2,
+      now + 0.12,
+    );
+
+    // Ethereal vibrato (~5.5Hz) kicking in during the sustained glide
+    vibrato.frequency.setValueAtTime(5.5, now);
+    vibratoGain.gain.setValueAtTime(0, now);
+    vibratoGain.gain.linearRampToValueAtTime(8 * detune, now + 0.15);
+    vibrato.connect(osc.frequency);
+
+    // Envelope: swift gentle attack, soaring sustain, lingering mountain echo
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+
+    const harmonicGain = ctx.createGain();
+    harmonicGain.gain.setValueAtTime(0.03, now);
+    oscHarmonic.connect(harmonicGain);
+    harmonicGain.connect(gain);
 
     osc.connect(gain);
     gain.connect(this.effects);
 
+    vibrato.start(now);
     osc.start(now);
-    osc.stop(now + 0.8);
+    oscHarmonic.start(now);
+
+    vibrato.stop(now + 1.85);
+    osc.stop(now + 1.85);
+    oscHarmonic.stop(now + 1.85);
 
     osc.onended = () => {
       osc.disconnect();
+      oscHarmonic.disconnect();
+      vibrato.disconnect();
+      vibratoGain.disconnect();
+      harmonicGain.disconnect();
       gain.disconnect();
       this.voices--;
     };
@@ -435,7 +523,7 @@ export class Soundscape {
       gongOsc.frequency.setValueAtTime(220 * detune, startT);
 
       gongGain.gain.setValueAtTime(0.0001, startT);
-      gongGain.gain.linearRampToValueAtTime(0.20, startT + 0.02);
+      gongGain.gain.linearRampToValueAtTime(0.2, startT + 0.02);
       gongGain.gain.exponentialRampToValueAtTime(0.0001, startT + 1.4);
 
       gongOsc.connect(gongGain);
@@ -470,7 +558,7 @@ export class Soundscape {
     bellOsc.frequency.setValueAtTime(146.83 * detune, now); // D3
 
     bellGain.gain.setValueAtTime(0.0001, now);
-    bellGain.gain.linearRampToValueAtTime(0.30, now + 0.02);
+    bellGain.gain.linearRampToValueAtTime(0.3, now + 0.02);
     bellGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.8);
 
     bellOsc.connect(bellGain);
@@ -525,7 +613,7 @@ export class Soundscape {
     osc.frequency.setValueAtTime(frequency, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.10, now + 0.01);
+    gain.gain.linearRampToValueAtTime(0.1, now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
 
     osc.connect(gain);

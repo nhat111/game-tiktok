@@ -12,6 +12,9 @@ test("TikTok instructions, gift-only flowers and session boards synchronize and 
   });
   await page.goto("/admin");
   const overlay = await context.newPage();
+  // Keep this scoring/reset test on the gift board. Live rotation has its own
+  // clock-controlled coverage and must not race these state assertions.
+  await overlay.emulateMedia({ reducedMotion: "reduce" });
   await overlay.goto("/overlay");
   await expect(
     overlay.getByRole("region", { name: "Bảng tri ân", exact: true }),
@@ -35,14 +38,18 @@ test("TikTok instructions, gift-only flowers and session boards synchronize and 
     ).json();
 
   // Free !phapbao requires gift, without adding points or triggering cooldown
-  expect((await send("phapbao-command", "!phapbao")).result).toBe("gift-required");
+  expect((await send("phapbao-command", "!phapbao")).result).toBe(
+    "gift-required",
+  );
   await expect(overlay.getByTestId("progress-value")).toHaveText("0 / 100");
 
   // !tu ("meditate") adds 1 progress and records participation
   expect((await send("meditate-command", "!tu")).result).toBe("meditate");
   await expect(overlay.getByTestId("progress-value")).toHaveText("1 / 100");
   await expect(
-    page.locator(".admin-thanks-columns").getByText("Thanh Huyền", { exact: true }),
+    page
+      .locator(".admin-thanks-columns")
+      .getByText("Thanh Huyền", { exact: true }),
   ).toBeVisible();
 
   // mock-linh-thach gift via admin adds 10 progress
@@ -150,9 +157,9 @@ test("engagement layout fits native portrait and mobile admin", async ({
   await page.goto("/overlay?capture=1");
   await page.waitForFunction(() => window.__TEMPLE_STATS__?.ready);
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator(".stream-thanks")).toContainText(
-    "Lạc Tuyết",
-  );
+  await expect(page.locator(".stream-thanks .thanks-list li")).toHaveCount(3);
+  await expect(page.locator(".stream-thanks")).toContainText("Hàn Lập");
+  await expect(page.locator(".stream-thanks")).not.toContainText("Lạc Tuyết");
   await page.screenshot({
     path: "docs/qa/engagement-portrait.png",
     animations: "disabled",

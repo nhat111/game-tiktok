@@ -1,10 +1,40 @@
 # Project status
 
-## Livestream improvements — implementation in progress (2026-11-01)
-- Phase 1 active: Luna implements a compact upper HUD and removes panels from the disciple floor. Primary agent owns visual acceptance and integration.
-- Next: verify empty/sparse/40-disciple portrait and mobile scenes, then implement participant feedback (Phase 2), followed by Terra's Windows Edge TTS provider (Phase 3).
-- Agreed contracts: preserve artwork/gameplay/40 disciples; persistent bounded nameplates; Windows Edge MP3 through `/api/narration/:id/audio`, macOS offline Linh WAV and legacy WAV route.
-- Current environment: default Node is v26 rather than required Node 24; Bun is not on PATH. Locating compatible runtimes before validation. Actual Windows voice playback and TikTok/OBS remain external verification.
+## Livestream improvements — complete (2026-11-01)
+- Phases 1–3 delivered: Luna's upper HUD, primary integration/recognizable disciples, and Terra's Windows narration. Existing artwork, gameplay, cooldowns, gift streaks, moderation, wide/no-auto defaults and 40-disciple/180-particle limits retained.
+- Stream HUD stays above native y=480; top-three boards/help rotate without resetting after event banners. A single bounded slot prioritizes breakthroughs/gifts/milestones. Approved vows use two-line excerpts. Persistent measured nameplates, entrance/settle states, immediate reconnect seating and participant-targeted effects pass native/mobile review.
+- New contract: persisted `narratorVoice` (Nam Minh default, Hoài My optional); `/api/narration/:id/audio` returns Windows Edge MP3 or macOS Linh WAV. Mac legacy `.wav` remains supported; MP3 providers return 406 for that alias. Windows voice preference does not change macOS Linh.
+- Narration: 15-second synthesis deadline, at most three attempts for premature service closure, partial audio discarded, per-listener cancellation, bounded queue/cache, recoverable status, separate load/playback deadlines, serialized voice and music ducking.
+- Final checks: Node 24.22.2 typecheck/build passed; **61/61 unit/integration tests** (including **22 narration tests**) and **25/25 browser tests** passed. One benchmark case is intentionally skipped in the browser suite and passed separately. Four inspected visual baselines reproduced without updates; all final source inputs stayed unchanged during verification.
+- Benchmark: 60.048s, 40 disciples, 180 max particles, **59.55 FPS mean**, **46.75 FPS minimum 60-frame window**, **17.6ms p95** on Apple M1/Metal. No GC instrumentation. Evidence: `docs/qa/benchmark.json` and `PERFORMANCE.md`.
+- Bun 1.4.4 compiled macOS arm64/x64 and Windows x64 executables in `release/`; final arm64 executable passed temporary-database startup smoke. Actual Windows/Intel executable execution remains unverified; Windows CI now includes mocked narration-provider tests.
+- Actual Edge requests on macOS produced Vietnamese speech through Node 24 and both voices through Bun. Saved complete 4.344-second MP3 sample. Intermittent Hoài My failure still occurred after retries; captions/gameplay continue and later announcements may retry. Actual Windows-host speech and TikTok/OBS broadcasting remain unverified.
+- Resolved validation issues: missing test browser installed in temporary storage; native speech sandbox output was incomplete, so the real Linh check ran successfully outside the sandbox; intentional HUD/scene differences were inspected before baseline replacement; a rotating-board assertion was made deterministic. Detailed evidence is in `docs/qa/ENGAGEMENT_REVIEW.md` and `VISUAL_REVIEW.md`.
+- Local preview runs at `http://127.0.0.1:3001/admin` using explicit `PORT=3001`; inherited port 3000 conflicted with the reference app, which was left running. Health check passed; existing `.env` and credentials were preserved.
+- Next concrete action: operator verification of Windows speech/executable and real TikTok/OBS when those environments are available. No requested local implementation remains.
+
+## Celestial Crane & Orbiting Sword Array Integration (2026-11-01) — Complete
+- **Celestial Crane (Tiên Hạc Đan Đỉnh) system (`apps/web/src/cranes.ts`) integrated into `game.ts` & `audio.ts`:**
+  - 4-frame procedural spritesheet generated at runtime (`generateCraneTextures(this)`), with `crane-fly` animation registered.
+  - Pre-warmed fixed pool of 8 Crane sprites with zero memory allocations in the render loop.
+  - Celestial sky corridor traversal (Y: 180 to 460) with sinusoidal gliding bob (disabled deterministically under capture or `prefers-reduced-motion`).
+  - Milestone reactive V-formation flocking (`craneManager.triggerFlock(5)`) triggered on `audience-milestone` and `milestone` ceremonies.
+  - Ambient spawner with solitary or paired cranes gliding across mist clouds.
+  - WebAudio pentatonic crane call (`playCraneCall`) with high reed/flute timbre (A5 -> D6) and mountain echo resonance.
+- **Orbiting Sword Array (Bát Quái Ngự Kiếm Trận) system (`apps/web/src/swords.ts`) integrated into `game.ts` & `audio.ts`:**
+  - Procedural texture generation for `flying-sword`, `sword-trail`, and `bagua-array` (`generateSwordTextures(this)`).
+  - 3 concentric orbital rings around the Tứ Linh Đỉnh cauldron (Ring 1: 8 swords clockwise, Ring 2: 8 swords counter-clockwise, Reserve: 8 swords dormant).
+  - True 2.5D depth sorting around the cauldron (back arc depth 1.8, front arc depth 2.4).
+  - Burst reaction (`triggerBurst(intensity)`) on `action === "sword"`, expanding radii and accelerating orbits.
+  - Tribulation reaction (`triggerTribulation()`) forming a protective canopy dome vibrating with celestial energy above the cauldron for 4 seconds on `tribulation-success` and `tribulation-fail`.
+  - Pooled afterimage trails (32 sprites) with zero runtime allocations.
+  - Crystalline sword shimmer resonance (`playSwordShimmer`) synthesized with dual harmonics.
+- **Verification Evidence:**
+  - `npm run check`: 0 errors.
+  - `npm test`: 61/61 unit tests pass cleanly (1.6s).
+  - `npm run test:e2e`: 23/23 tests pass cleanly (1 skipped benchmark, 3.5m), including visual snapshot baselines.
+  - `npm run benchmark`: 60-second hardware benchmark passed with 40 disciples, 3,566 frames, 59.43 mean FPS, 0.20ms CPU update time per frame. Recorded in `docs/qa/benchmark.json`.
+
 
 **Waves 1–3 are fully complete on branch `tu-tien-online` for Tu Tiên Online LIVE — Đỉnh Linh Sơn Vân Hải.** All unit, integration, visual QA, Playwright E2E, 60-second hardware benchmark, and documentation deliverables pass cleanly. Actual TikTok reception and OBS/broadcast verification remain external live broadcast setup tasks.
 

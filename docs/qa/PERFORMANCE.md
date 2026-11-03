@@ -1,8 +1,10 @@
 # Performance evidence
 
-Latest engagement measurement is `benchmark.json`: production 1080×1920, 40 disciples (visitors), gift bursts every 700ms (`mock-linh-thach`, `mock-tien-dan`, `mock-phi-kiem`) and a new audience milestone every 4.9 seconds for 60.051 seconds. The shared particle pool peaks at 180 (capped at pool limit). Raw `performance.now()` intervals between Phaser updates are measured, rather than the engine-smoothed timestep.
+Latest engagement measurement is `benchmark.json`: production 1080×1920, 40 disciples (visitors), gift bursts every 700ms (`mock-linh-thach`, `mock-tien-dan`, `mock-phi-kiem`) and a new audience milestone every 4.9 seconds for 60.048 seconds. The shared particle pool peaks at 180 (capped at pool limit). Raw `performance.now()` intervals between Phaser updates are measured, rather than the engine-smoothed timestep.
 
-Result: mean **117.70 FPS**, slowest complete 60-frame window **47.76 FPS**, p95 frame time **9.8ms**, 7,058 frames rendered. Exceeds the 30 FPS acceptance target (and exceeds 60 FPS mean). Hardware: Apple M5, 10 CPU cores, 24GiB RAM, macOS arm64; headed Chromium uses ANGLE Metal on Apple M5. Final sampled game-update CPU time was about 0.1ms. This measures local rendering with audio disabled; it does not establish narration cost, OBS encoding performance or a universal hardware guarantee.
+Result: mean **59.55 FPS**, slowest complete 60-frame window **46.75 FPS**, p95 frame time **17.6ms**, 3,569 frames rendered. Exceeds the 30 FPS acceptance target for both mean and minimum window. Hardware: Apple M1, 8 CPU cores, 16GiB RAM, macOS arm64; headed Chromium uses ANGLE Metal on Apple M1. Final sampled game-update CPU time was about 0.1ms. This measures local rendering with audio disabled; it does not establish narration cost, OBS encoding performance or a universal hardware guarantee.
+
+This run includes persistent nameplates and the current scene. Earlier reports were collected on different hardware; they are not a controlled before/after comparison. `benchmark-before-livestream-improvements.json` preserves the report present before this run. No garbage-collection instrumentation was used.
 
 Original v1 measurement is preserved as `benchmark-release-v1.json`: 116.91 mean FPS, 70.60 minimum window FPS and 9.4ms p95 under the older gift-only scenario.
 

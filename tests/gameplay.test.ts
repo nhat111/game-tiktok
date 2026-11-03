@@ -25,7 +25,12 @@ function fixture(rng: () => number = Math.random) {
   };
 }
 
-function comment(id: string, text: string, user = "cultivator-1", name = "Đạo Hữu"): LiveEvent {
+function comment(
+  id: string,
+  text: string,
+  user = "cultivator-1",
+  name = "Đạo Hữu",
+): LiveEvent {
   return {
     id,
     type: "comment",
@@ -70,8 +75,14 @@ test("free commands, gift guidance, empty vow and per-viewer cooldown boundaries
       "elixir",
     );
     advance(9999);
-    assert.equal(engine.ingest(comment("4", "!phapbao")).result, "gift-required");
-    assert.equal(engine.ingest(comment("5", "!linhdan")).result, "gift-required");
+    assert.equal(
+      engine.ingest(comment("4", "!phapbao")).result,
+      "gift-required",
+    );
+    assert.equal(
+      engine.ingest(comment("5", "!linhdan")).result,
+      "gift-required",
+    );
     advance(1);
     assert.equal(engine.ingest(comment("6", "!dan")).result, "elixir");
     assert.equal(engine.snapshot().progress, 3);
@@ -112,7 +123,10 @@ test("deterministic tribulation breakthrough via injected rng", () => {
   const { store, engine } = fixture(() => nextRandom);
   try {
     // Phàm Nhân (tier 0) needs 10 tuVi for Luyện Khí (tier 1)
-    assert.equal(engine.ingest(comment("t0", "!dokiep")).result, "insufficient-tuvi");
+    assert.equal(
+      engine.ingest(comment("t0", "!dokiep")).result,
+      "insufficient-tuvi",
+    );
 
     // Gain 10 tuVi via two meditate commands (cooldown bypassed by changing user or settings)
     engine.updateSettings({ ...defaultSettings, cooldownSeconds: 0 });
@@ -127,7 +141,10 @@ test("deterministic tribulation breakthrough via injected rng", () => {
     const failResult = engine.ingest(comment("t3", "!dokiep"));
     assert.equal(failResult.result, "tribulation-fail");
     assert.equal(engine.snapshot().realms[0].realmIndex, 0); // Not demoted
-    assert.equal(engine.snapshot().ceremonies.at(-1)?.action, "tribulation-fail");
+    assert.equal(
+      engine.snapshot().ceremonies.at(-1)?.action,
+      "tribulation-fail",
+    );
 
     // Tribulation attempt 2: force success (nextRandom < chance)
     // chance was 0.95 + 0.20 pity = 1.0 (clamped). Any roll passes.
@@ -149,15 +166,29 @@ test("Kim Đan+ breakthrough emits Tiên Âm announcement and Tier 9 caps at max
   try {
     engine.updateSettings({ ...defaultSettings, cooldownSeconds: 0 });
     // Use high tier gift to quickly raise tuVi to Trúc Cơ (tier 2, 35 tuVi) -> Kim Đan (tier 3, 80 tuVi)
-    engine.ingest(gift("g_huge", 3, true, "s1", "mock-phi-kiem", "Phi Kiếm", "cultivator-kd"));
+    engine.ingest(
+      gift(
+        "g_huge",
+        3,
+        true,
+        "s1",
+        "mock-phi-kiem",
+        "Phi Kiếm",
+        "cultivator-kd",
+      ),
+    );
     // mock-phi-kiem intensity=3, points=50. tuVi += 50 * 3 * 3 = 450.
     // Instant Hộ Pháp breakthrough while tuVi >= next.minTuVi advances all realms!
-    const cult = engine.snapshot().realms.find((r) => r.userId === "cultivator-kd");
+    const cult = engine
+      .snapshot()
+      .realms.find((r) => r.userId === "cultivator-kd");
     assert.ok(cult);
     assert.ok(cult.realmIndex >= 3); // At least Kim Đan or higher!
 
     // Announcements should have recorded breakthrough
-    const breakthroughs = engine.snapshot().announcements.filter((a) => a.kind === "breakthrough");
+    const breakthroughs = engine
+      .snapshot()
+      .announcements.filter((a) => a.kind === "breakthrough");
     assert.ok(breakthroughs.length >= 1);
     assert.match(breakthroughs[0].text, /vượt qua thiên kiếp/);
 
@@ -167,7 +198,10 @@ test("Kim Đan+ breakthrough emits Tiên Âm announcement and Tier 9 caps at max
     state.cultivators["cultivator-kd"].tuVi = 9999;
     store.save(state);
     const reloaded = new Engine(store, () => 100000);
-    assert.equal(reloaded.ingest(comment("max", "!dokiep", "cultivator-kd")).result, "max-realm");
+    assert.equal(
+      reloaded.ingest(comment("max", "!dokiep", "cultivator-kd")).result,
+      "max-realm",
+    );
   } finally {
     store.close();
   }
@@ -201,7 +235,10 @@ test("milestones coalesce bursts and never repeat already reached progress", () 
     engine.ingest(gift("m3", 50, true));
     engine.ingest(gift("m4", 100, true));
     assert.deepEqual(engine.snapshot().milestones, [100, 250, 500, 1000]);
-    assert.match(engine.snapshot().ceremonies.at(-1)?.name ?? "", /Linh mạch khai mở/);
+    assert.match(
+      engine.snapshot().ceremonies.at(-1)?.name ?? "",
+      /Linh mạch khai mở/,
+    );
     const seq = engine.snapshot().seq;
     engine.ingest(gift("m4", 100, true));
     assert.equal(engine.snapshot().seq, seq);

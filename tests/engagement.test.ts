@@ -44,11 +44,11 @@ test("session boards count accepted actions and exact gift deltas; moderation an
       engine.ingest(event("sen", "a", "!phapbao")).result,
       "gift-required",
     );
-    assert.equal(engine.ingest(event("meditate", "a", "!tu")).result, "meditate");
     assert.equal(
-      engine.ingest(event("cool", "a", "!dan")).result,
-      "cooldown",
+      engine.ingest(event("meditate", "a", "!tu")).result,
+      "meditate",
     );
+    assert.equal(engine.ingest(event("cool", "a", "!dan")).result, "cooldown");
     engine.ingest(event("vow1", "b", "!daotam Nguyện cầu đạo tâm kiên định"));
     engine.ingest(event("vow2", "c", "!daotam Nguyện tu tiên đắc đạo"));
     assert.deepEqual(

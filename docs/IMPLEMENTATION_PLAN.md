@@ -4,7 +4,7 @@
 Complete local-first cooperative Vietnamese Xianxia (Tu Chân) game: Đỉnh Linh Sơn Vân Hải, animated disciples, 10 Cảnh Giới cultivation progression, free comment commands (`!tu`, `!dan`, `!dokiep`, `!daotam`), gift-supported linh bảo (`!phapbao`), Tụ Linh Đại Trận milestones, Vietnamese React admin (`/admin`), SQLite (`data/tutien.sqlite`), Tiên Âm local narration, optional TikTok input, and portrait OBS Browser Source (`/overlay`, 1080×1920). Default `PORT=3001`. Phone-only TikTok LIVE access does not block local development; desktop broadcasting is an external setup dependency.
 
 ## Evolution and Phases
-**Livestream improvements (2026-11-01, active):** Phase 1 compact upper HUD (Luna), Phase 2 recognizable disciples and targeted effects (primary), Phase 3 Windows Edge TTS with macOS Linh retained (Terra + primary integration). Finish each phase's focused acceptance checks before advancing. Final validation includes native visual inspection, meaningful unit/E2E coverage, build, and 40-disciple benchmark. Keep artwork, gameplay, wide/no-auto defaults, moderation, and 180-effect cap.
+**Livestream improvements (2026-11-01, complete):** Phase 1 compact upper HUD (Luna), Phase 2 recognizable disciples and targeted effects (primary), Phase 3 Windows Edge TTS with macOS Linh retained (Terra + primary integration). Finish each phase's focused acceptance checks before advancing. Completed native visual inspection, typecheck/build, 61 unit/integration tests, 25 browser tests and the 40-disciple benchmark. Windows/macOS executables compiled; actual Windows playback and TikTok/OBS remain external verification. Keep artwork, gameplay, wide/no-auto defaults, moderation, and 180-effect cap.
 
 0–6. **Core release:** foundation, visual system, gameplay, operator controls, TikTok connector, release validation.
 7–9. **Viewer engagement:** per-LIVE boards (Thiên Bảng · Công huân & Tinh tấn), Tiên Âm narrator (giọng Linh), concurrent audience celebrations and sharing prompts.
@@ -20,6 +20,7 @@ Complete local-first cooperative Vietnamese Xianxia (Tu Chân) game: Đỉnh Lin
 - Gift mappings set linh bảo action, intensity, contribution points. High-tier gifts trigger instant Hộ Pháp breakthrough to Trúc Cơ. Deduplicate events and use streak count increases exactly once.
 - Tụ Linh Đại Trận milestones at 100/250/500 illuminate and decorate; every further 500 triggers communal celestial cloud ceremony. Store progress and reached milestones.
 - Disciple state: enter → idle → kneel → meditate/dan/dokiep → idle → leave. Max 40 visible, depth sorted. Bounded effects (180 max) and queues.
+- Windows uses Edge TTS (Nam Minh/Hoài My; Internet required), macOS retains offline Linh. `/api/narration/:id/audio` serves actual MP3/WAV; the old WAV alias remains macOS-compatible.
 - Muted admin preview; independently adjustable ambient and ceremony audio. Mock mode by default; TikTok username/signing key in SQLite/environment; credentials never shipped to browser.
 - Persist settings, gift mappings, normalized events, approved/pending vows, progress, realms, and per-session gratitude boards/audience milestones.
 
@@ -29,8 +30,8 @@ Visual authority: Đỉnh Linh Sơn Vân Hải concept reference. Ornate Tứ Li
 Pinned GameDev skills: router, phaser-core, create-game-assets, game-ai, audio-design, performance-optimization.
 
 ## Verification and scope
-- Unit/integration: 26 passed tests covering command cooldown, streak deltas, duplicate events, milestones, moderation, SQLite recovery, 10-realm breakthroughs, TikTok config security.
-- Playwright E2E: 14 passed tests covering synchronized views, admin flows, reconnect, vow moderation, OBS auto-audio, audio activation, breakthrough synchronization (`!tu` → `!dokiep`), native screenshot baselines without updates.
-- Benchmark: 60 seconds, 40 visible disciples, gift bursts every 700ms, audience milestones every 4.9s; mean 117.70 FPS, minimum 60-frame window 47.76 FPS, p95 frame time 9.8ms on Apple M5.
+- Unit/integration: 61 passed tests covering command cooldown, streak deltas, duplicate events, milestones, moderation, SQLite recovery, 10-realm breakthroughs, TikTok config security.
+- Playwright E2E: 25 passed tests covering synchronized views, admin flows, reconnect, vow moderation, OBS auto-audio, audio activation, breakthrough synchronization (`!tu` → `!dokiep`), native screenshot baselines without updates.
+- Benchmark: 60 seconds, 40 visible disciples, gift bursts every 700ms, audience milestones every 4.9s; mean 59.55 FPS, minimum 60-frame window 46.75 FPS, p95 frame time 17.6ms on Apple M1.
 - Release ready. Deferred: themed rooms, daily activities, OBS automation, official TikTok partner integration, cloud hosting. Real TikTok reception and broadcasting remain unverified until exercised against an available LIVE session.
 

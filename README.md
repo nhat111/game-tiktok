@@ -103,6 +103,8 @@ Lệnh không phân biệt chữ hoa/thường; mặc định mỗi đạo hữu
 
 Mốc 100/250/500 tăng cường vầng hào quang Tứ Linh Đỉnh; các mốc 500 tiếp theo kích hoạt đại lễ Tụ Linh. Đợt quà lớn được gộp hiệu ứng về mốc cao nhất, vẫn giữ đủ số điểm công huân. Tối đa 40 đệ tử và 180 hạt hiệu ứng; quá tải hình ảnh được gộp, không nhân đôi điểm. Các mã `mock-*` chỉ là linh bảo mẫu, không phải mã quà TikTok thật.
 
+Nếu `.env` cũ còn đặt `PORT=3000` và `di-chua-online` đang dùng cổng đó, chạy `PORT=3001 npm start` trên macOS để mở Tu Tiên ở cổng riêng; không cần dừng ứng dụng tham chiếu.
+
 ## Quản trị
 
 - **Bia Đạo Tâm**: Duyệt hoặc Ẩn từng lời thề của đệ tử.
@@ -118,13 +120,21 @@ Người xem tham gia bằng **bình luận TikTok hoặc gửi quà trong TikTo
 - Bảng **Công huân · linh bảo**: ghi nhận điểm cống hiến theo ánh xạ quà, không phải tiền hay xu.
 - Bảng **Tinh tấn · tu luyện**: ghi nhận lệnh vận công/luyện đan hợp lệ và lời thề sau khi duyệt.
 - Bảng **Phong Thần Cảnh Giới**: vinh danh các bậc đại năng có cảnh giới tu vi cao nhất trong tông môn.
-Mỗi bảng hiển thị năm người đầu, vẫn lưu điểm của những người còn lại. Cooldown, sự kiện trùng và gói chuỗi quà không tạo lượt ghi nhận thêm. Dữ liệu phát lại hoặc mô phỏng trong phiên TikTok không vào bảng LIVE.
+Quản trị hiển thị năm người đầu mỗi bảng; màn hình phát dùng một dải ba người đầu, đổi bảng mỗi 10 giây. Điểm của những người còn lại vẫn được lưu. Cooldown, sự kiện trùng và gói chuỗi quà không tạo lượt ghi nhận thêm. Dữ liệu phát lại hoặc mô phỏng trong phiên TikTok không vào bảng LIVE.
 
 Trong quản trị, **Bắt đầu phiên mới → Xác nhận phiên mới** đặt lại bảng của phiên, giữ nguyên tiến độ Tụ Linh Đại Trận, cảnh giới, cài đặt, ánh xạ và lời thề đã duyệt. Đổi giữa mô phỏng và TikTok tạo phiên mới; kết nối lại cùng chế độ giữ phiên. Khởi động lại máy chủ giữ bảng gần nhất.
 
+### Bố cục phát sóng và nhận diện đạo hữu
+
+Thông tin, tiến độ và bảng ba người đầu nằm ở phần trên của cảnh, không che hàng đệ tử. Đại lễ, linh bảo và lời thề đã duyệt dùng chung một ô thông báo có giới hạn; lời thề dài được rút gọn khi phát, bản đầy đủ vẫn ở quản trị. Đột phá được ưu tiên trước quà và cột mốc.
+
+Tên đạo hữu luôn hiện dưới nhân vật, tự rút gọn theo khoảng cách chỗ ngồi. Người mới có chuyển động nhập môn/ngồi xuống; tải lại hoặc kết nối lại đưa người đã có về chỗ ngay. Hiệu ứng like/follow và hành động gắn với nhân vật. Chế độ giảm chuyển động bỏ chuyển động nhập môn. Mặc định toàn cảnh và không tự đổi góc; lựa chọn đã lưu của người điều khiển được giữ.
+
 ### Tiên Âm dẫn truyện tiếng Việt
 
-Máy macOS có giọng **Linh** dùng bộ tổng hợp cục bộ để tạo WAV; không cần tài khoản dịch vụ đám mây. **Cài đặt** hiển thị giọng có khả dụng hay không, cho phép bật/tắt Tiên Âm và chỉnh âm lượng riêng. Nếu thiếu giọng hoặc tổng hợp thất bại, lời tri ân vẫn hiện trên giao diện. Hệ điều hành khác macOS báo giọng không khả dụng.
+Trên **macOS**, Tiên Âm tiếp tục dùng giọng **Linh** cục bộ để tạo WAV. Trên **Windows**, máy chủ dùng `msedge-tts@2.1.1` để tạo MP3 qua dịch vụ Microsoft Edge Read Aloud, giống cách tiếp cận của `di-chua-online`; mặc định **Nam Minh**, có thể chọn **Hoài My** trong Cài đặt. Windows cần Internet và gửi nội dung lời tri ân tới dịch vụ giọng đọc; không cần cài giọng Windows hay nhập khóa TTS.
+
+**Cài đặt** hiển thị provider/giọng và lỗi đọc gần nhất, cho phép bật/tắt và chỉnh âm lượng riêng. Lỗi mạng không làm dừng game; hệ thống thử lại ở lời tri ân tiếp theo. Tùy chọn giọng Windows được lưu trong SQLite và không thay đổi giọng Linh trên macOS. Linux hiện chưa có provider giọng đọc mặc định. API mới `/api/narration/:id/audio` trả đúng định dạng MP3/WAV; đường dẫn `.wav` cũ vẫn dùng trên macOS và trả 406 với provider MP3.
 
 Một chuỗi quà hoàn tất được cảm ơn một lần, đọc tên đã làm sạch; follow được giới hạn tần suất. Lời thề chưa duyệt không được đọc. Các lời dẫn xếp hàng tuần tự, tối đa 12 mục và bỏ mục cũ quá 20 giây. Nhạc tiên cảnh tự nhỏ khi đọc rồi trở lại mức đã đặt. Nguồn OBS dùng `?audio=1`; chỉ phát tiếng ở một cửa sổ/nguồn để tránh lặp. Tải lại hoặc bật âm thanh không phát lại các lời cảm ơn đã có sẵn.
 
@@ -178,9 +188,9 @@ npm run test:e2e
 npm run benchmark
 ```
 
-- **26 unit/integration tests** vượt qua 100%: SQLite persistence, 10 cảnh giới, TikTok connector security, narrator queue, engagement boards.
-- **14 Playwright E2E browser tests** vượt qua 100%: đồng bộ game/overlay/admin, reconnect, moderation, audio activation, breakthrough ceremonies.
-- **Hardware Benchmark (Apple M5)**: mean **117.70 FPS** (yêu cầu >= 30), minimum 60-frame window **47.76 FPS** (yêu cầu >= 30), p95 **9.8ms**, 40 đệ tử, 180 hạt hiệu ứng cực đại. Chi tiết tại `docs/qa/benchmark.json` và `docs/qa/PERFORMANCE.md`.
+- **61 unit/integration tests** vượt qua 100%: SQLite persistence, 10 cảnh giới, TikTok connector security, narrator queue, engagement boards.
+- **25 Playwright E2E browser tests** vượt qua 100%: đồng bộ game/overlay/admin, reconnect, moderation, audio activation, breakthrough ceremonies.
+- **Hardware Benchmark (Apple M1)**: mean **59.55 FPS** (yêu cầu >= 30), minimum 60-frame window **46.75 FPS** (yêu cầu >= 30), p95 **17.6ms**, 40 đệ tử, 180 hạt hiệu ứng cực đại. Chi tiết tại `docs/qa/benchmark.json` và `docs/qa/PERFORMANCE.md`.
 
 ## Cấu trúc dự án
 

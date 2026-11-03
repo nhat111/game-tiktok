@@ -69,6 +69,9 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
       - run: npm ci
+      - name: Test Windows narration providers without network speech
+        if: runner.os == 'Windows'
+        run: node --import tsx --test tests/narration*.test.ts
       - name: Build executable
         run: npm run package -- --target ${{ matrix.target }}
       - name: Smoke test the executable
@@ -124,7 +127,7 @@ jobs:
           - macOS: nếu bị chặn, chạy `xattr -d com.apple.quarantine ./TuTienOnline-darwin-*` hoặc chọn Mở trong Privacy & Security.
           - Windows: SmartScreen có thể cảnh báo; chọn More info → Run anyway.
 
-          Kiểm tra tệp tải về bằng `SHA256SUMS`. Giọng dẫn Linh chỉ có trên macOS.
+          Kiểm tra tệp tải về bằng `SHA256SUMS`. macOS dùng giọng Linh cục bộ; Windows dùng giọng Nam Minh hoặc Hoài My qua Edge TTS, cần Internet.
           NOTES
           # A release may already exist (e.g. created in the GitHub UI): attach to it instead of failing.
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

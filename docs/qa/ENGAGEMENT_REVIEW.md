@@ -1,5 +1,19 @@
 # Viewer engagement verification — Tu Tiên Online LIVE
 
+## Livestream improvements — 2026-11-01
+
+- Stream HUD moved above the cauldron/crowd. Top-three boards rotate every ten seconds; one fixed-height region prioritizes breakthroughs, gifts, communal milestones and community messages, with approved vow excerpts during quiet periods. Lower-priority shares cannot displace an active milestone.
+- Names remain visible; shared seat geometry targets participant effects. Like/follow ceremonies now include their existing optional `userId`; scoring/cooldowns/streak behavior is unchanged. New clients/session hydration suppress entry/ceremony replay.
+- macOS uses Linh WAV; Windows uses Edge MP3 (Nam Minh/Hoài My). `/api/narration/:id/audio` negotiates actual provider output; legacy `.wav` remains macOS-compatible and returns 406 for MP3 providers. Old settings hydrate the Nam Minh preference.
+- Provider tests cover escaped SSML, format, queue/cache/voice changes, shutdown, timed-out metadata/streams, queue recovery, per-listener HTTP cancellation, empty/oversized audio and discarded partial responses. Premature Edge connection closures retry up to three attempts within the existing 15-second overall timeout.
+- Actual Edge service calls on macOS produced Vietnamese Nam Minh MP3 through Node 24 and both voices through Bun 1.4.4. `edge-narration-sample.mp3`: 52,128 bytes, mono 24 kHz, 96 kbps, 4.344 seconds. A Hoài My batch still failed after retries: service reliability is not guaranteed. Failures retain captions and permit the next announcement to retry.
+- Browser integration exercised separate loading/playback deadlines (a 14-second synthesis delay does not cut off playback), banner expiry and rotation across interruptions, valid MP3 decoding, persistent Windows voice selection, serial playback/ducking/disable, OBS auto-audio and bootstrap suppression. Native Linh produced valid WAV outside the sandbox; sandboxed speech initially returned incomplete output.
+- Windows executable cross-compilation and native macOS executable startup smoke succeeded. Actual Windows-host playback, GitHub-hosted Windows CI execution, OBS and real TikTok broadcasting remain unverified.
+
+Final current verification: **61 unit/integration tests**, **25 browser tests**, typecheck/build and the separate 60-second hardware benchmark passed.
+
+Historical release evidence below predates these changes; see STATUS for final current test counts and benchmark.
+
 Tu Tiên Online LIVE — Đỉnh Linh Sơn Vân Hải brings Xianxia-themed TikTok-native participation, per-session gratitude and cultivation ranking boards, local Vietnamese narration, simultaneous-audience milestones and sharing acknowledgments.
 
 ## Behavior and contracts

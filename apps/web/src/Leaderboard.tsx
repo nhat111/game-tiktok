@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import type {
   CultivatorSummary,
   LeaderboardEntry,
@@ -57,21 +56,16 @@ function RealmRows({ realms }: { realms: CultivatorSummary[] }) {
 }
 
 /** Compact stream board (Thiên Bảng); rotates across 3 views when motion is permitted */
-export function StreamThanks({ state }: { state?: Snapshot }) {
-  const [kind, setKind] = useState<BoardKind>("gifts");
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setKind((current) =>
-        current === "gifts"
-          ? "participation"
-          : current === "participation"
-            ? "realms"
-            : "gifts",
-      );
-    }, 10000);
-    return () => window.clearInterval(timer);
-  }, []);
+export function StreamThanks({
+  state,
+  rotation = 0,
+}: {
+  state?: Snapshot;
+  rotation?: number;
+}) {
+  const kind: BoardKind = (["gifts", "participation", "realms"] as const)[
+    rotation % 3
+  ];
 
   return (
     <section className="stream-thanks" aria-label="Bảng tri ân">

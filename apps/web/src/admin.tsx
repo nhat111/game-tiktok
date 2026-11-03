@@ -137,10 +137,13 @@ export function Admin() {
     available: boolean;
     voice: string;
     detail: string;
+    provider?: "edge" | "native" | "unavailable";
   }>();
 
   const [name, setName] = useState("Vân Tiêu");
-  const [prayer, setPrayer] = useState("Nhất niệm phong thiên, vấn đỉnh trường sinh");
+  const [prayer, setPrayer] = useState(
+    "Nhất niệm phong thiên, vấn đỉnh trường sinh",
+  );
   const [giftId, setGiftId] = useState("mock-linh-thach");
   const [count, setCount] = useState(1);
   const [audienceCount, setAudienceCount] = useState(1000);
@@ -169,26 +172,31 @@ export function Admin() {
 
   useEffect(() => {
     let active = true;
-    void api<{ available: boolean; voice: string; detail: string }>(
-      "narrator",
-      undefined,
-      "GET",
-    )
-      .then((status) => {
-        if (active) setNarratorStatus(status);
-      })
-      .catch((e) => {
-        if (active)
-          setNarratorStatus({
-            available: false,
-            voice: "Linh",
-            detail: (e as Error).message,
-          });
-      });
+    const refresh = () =>
+      void api<{
+        available: boolean;
+        voice: string;
+        detail: string;
+        provider?: "edge" | "native" | "unavailable";
+      }>("narrator", undefined, "GET")
+        .then((status) => {
+          if (active) setNarratorStatus(status);
+        })
+        .catch((error) => {
+          if (active)
+            setNarratorStatus({
+              available: false,
+              voice: "",
+              detail: (error as Error).message,
+            });
+        });
+    refresh();
+    const timer = window.setInterval(refresh, 15000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
-  }, []);
+  }, [state?.settings.narratorVoice]);
 
   useEffect(() => {
     let active = true;
@@ -313,7 +321,8 @@ export function Admin() {
         if (n % 4 === 0) {
           const currentGiftId = giftIdRef.current || "mock-linh-thach";
           const currentGiftName =
-            mappingsRef.current?.find((m) => m.giftId === currentGiftId)?.name ?? "Linh Thạch";
+            mappingsRef.current?.find((m) => m.giftId === currentGiftId)
+              ?.name ?? "Linh Thạch";
           await api(
             "events",
             makeEvent(
@@ -333,12 +342,7 @@ export function Admin() {
           const cmd = ["!tu", "!dan", "!dokiep"][n % 3];
           await api(
             "events",
-            makeEvent(
-              "comment",
-              user,
-              { text: cmd },
-              `demo:visitor:${n % 24}`,
-            ),
+            makeEvent("comment", user, { text: cmd }, `demo:visitor:${n % 24}`),
           );
         }
 
@@ -545,7 +549,8 @@ export function Admin() {
                     <span className="tag">Cục bộ</span>
                   </div>
                   <p className="description">
-                    Gửi tương tác tu vi hoặc ban linh bảo để chứng kiến tiên cảnh chuyển động.
+                    Gửi tương tác tu vi hoặc ban linh bảo để chứng kiến tiên
+                    cảnh chuyển động.
                   </p>
                   <fieldset disabled={!connected || busy}>
                     <label className="field-label" htmlFor="viewer-name">
@@ -561,7 +566,14 @@ export function Admin() {
                       required
                     />
                     <div className="action-grid">
-                      {(["meditate", "elixir", "sword", "tribulation"] as Action[]).map((action) => {
+                      {(
+                        [
+                          "meditate",
+                          "elixir",
+                          "sword",
+                          "tribulation",
+                        ] as Action[]
+                      ).map((action) => {
                         const Icon = icons[action];
                         return (
                           <button
@@ -804,7 +816,8 @@ export function Admin() {
                           "vi-VN",
                         )
                       : "—"}
-                    . Bắt đầu phiên mới sẽ đặt lại bảng tri ân của phiên hiện tại.
+                    . Bắt đầu phiên mới sẽ đặt lại bảng tri ân của phiên hiện
+                    tại.
                   </p>
                   {!sessionResetArmed ? (
                     <button
@@ -880,13 +893,18 @@ export function Admin() {
                 Đang chờ duyệt{" "}
                 <span className="tag">{state?.pendingPrayers.length ?? 0}</span>
               </h2>
-              <span className="subtle">Tối đa 240 ký tự mỗi lời thề đạo tâm</span>
+              <span className="subtle">
+                Tối đa 240 ký tự mỗi lời thề đạo tâm
+              </span>
             </div>
             {!state?.pendingPrayers.length ? (
               <div className="empty-state">
                 <Heart size={34} strokeWidth={1.2} />
                 <h3>Một khoảng lặng thanh tịnh</h3>
-                <p>Lời thề đạo tâm mới sẽ xuất hiện ở đây để chưởng môn phê chuẩn.</p>
+                <p>
+                  Lời thề đạo tâm mới sẽ xuất hiện ở đây để chưởng môn phê
+                  chuẩn.
+                </p>
                 <button
                   className="button secondary"
                   onClick={() => setTab("control")}
@@ -994,8 +1012,8 @@ export function Admin() {
             </div>
             <p className="description">
               Các mã <code>mock-*</code> dành cho mô phỏng. Khi nhận quà thật,
-              dùng mã quà trong Nhịp Linh Sơn để tạo quy tắc. Quà chưa có quy tắc sẽ
-              tự động tăng tu vi và cộng 1 điểm công huân mỗi lượt.
+              dùng mã quà trong Nhịp Linh Sơn để tạo quy tắc. Quà chưa có quy
+              tắc sẽ tự động tăng tu vi và cộng 1 điểm công huân mỗi lượt.
             </p>
             <form
               onSubmit={(e) => {
@@ -1145,16 +1163,37 @@ export function Admin() {
                         setSetting("narratorEnabled", e.target.checked)
                       }
                     />
-                    Đọc lời tri ân bằng giọng Linh (Tiên Âm)
+                    Đọc lời tri ân (Tiên Âm)
                   </label>
                   <p className="field-hint" role="status">
-                    Giọng đọc cục bộ:{" "}
                     {narratorStatus
-                      ? narratorStatus.available
-                        ? `Sẵn sàng · ${narratorStatus.voice}`
-                        : `Chưa khả dụng · ${narratorStatus.detail}`
-                      : "Đang kiểm tra…"}
+                      ? narratorStatus.detail
+                      : "Đang kiểm tra giọng đọc…"}
                   </p>
+                  {narratorStatus?.provider === "edge" && (
+                    <>
+                      <label>
+                        <span>Giọng đọc Windows</span>
+                        <select
+                          aria-label="Giọng đọc Windows"
+                          value={draft.narratorVoice}
+                          onChange={(e) =>
+                            setSetting(
+                              "narratorVoice",
+                              e.target.value as Settings["narratorVoice"],
+                            )
+                          }
+                        >
+                          <option value="vi-VN-NamMinhNeural">Nam Minh</option>
+                          <option value="vi-VN-HoaiMyNeural">Hoài My</option>
+                        </select>
+                      </label>
+                      <p className="field-hint">
+                        Cần Internet. Nội dung lời tri ân được gửi tới dịch vụ
+                        giọng đọc Microsoft Edge.
+                      </p>
+                    </>
+                  )}
                   <label>
                     <span>
                       <Volume2 size={16} /> Âm lượng Tiên Âm{" "}
@@ -1255,9 +1294,9 @@ export function Admin() {
             <section className="content-sheet">
               <h2>Kết nối TikTok LIVE</h2>
               <p className="description">
-                Nhập tên người dùng TikTok đang phát trực tiếp. Thiết lập được lưu
-                trong cơ sở dữ liệu cục bộ; khóa ký là trường chỉ ghi và không bao
-                giờ lộ ra giao diện.
+                Nhập tên người dùng TikTok đang phát trực tiếp. Thiết lập được
+                lưu trong cơ sở dữ liệu cục bộ; khóa ký là trường chỉ ghi và
+                không bao giờ lộ ra giao diện.
               </p>
               <form
                 className="settings-form"

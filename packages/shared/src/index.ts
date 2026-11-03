@@ -166,6 +166,12 @@ export const liveEventSchema = z.discriminatedUnion("type", [
 ]);
 export type LiveEvent = z.infer<typeof liveEventSchema>;
 
+export const narratorVoiceSchema = z.enum([
+  "vi-VN-NamMinhNeural",
+  "vi-VN-HoaiMyNeural",
+]);
+export type NarratorVoice = z.infer<typeof narratorVoiceSchema>;
+
 export const settingsSchema = z.object({
   cooldownSeconds: z.number().int().min(0).max(300),
   camera: z.enum(["wide", "close"]),
@@ -174,6 +180,7 @@ export const settingsSchema = z.object({
   ceremonyVolume: z.number().min(0).max(1),
   narratorEnabled: z.boolean().default(true),
   narratorVolume: z.number().min(0).max(1).default(0.85),
+  narratorVoice: narratorVoiceSchema.default("vi-VN-NamMinhNeural"),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
@@ -185,6 +192,7 @@ export const defaultSettings: Settings = {
   ceremonyVolume: 0.45,
   narratorEnabled: true,
   narratorVolume: 0.85,
+  narratorVoice: "vi-VN-NamMinhNeural",
 };
 
 export const tiktokUsernameSchema = z

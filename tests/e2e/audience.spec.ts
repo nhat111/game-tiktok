@@ -9,10 +9,21 @@ test("simultaneous viewer milestones synchronize without adding visitors or offe
   seed(temple, 40);
   await page.goto("/admin");
   const overlay = await context.newPage();
-  await overlay.clock.setFixedTime(new Date(fixedTime + 6000));
   await overlay.goto("/overlay");
   await overlay.waitForFunction(() => window.__TEMPLE_STATS__?.ready);
   await expect(overlay.getByTestId("audience-value")).toContainText(/chờ|—/i);
+  await request.post("/api/events", {
+    data: {
+      id: "early-share",
+      type: "share",
+      source: "mock",
+      timestamp: fixedTime,
+      user: { id: "early-sharer", name: "Thanh Huyền" },
+    },
+  });
+  await expect(overlay.locator(".live-announcement")).toContainText(
+    /truyền âm|chia sẻ/i,
+  );
   const count = async (id: string, n: number) =>
     request.post("/api/events", {
       data: {
@@ -72,9 +83,13 @@ test("simultaneous viewer milestones synchronize without adding visitors or offe
     .click();
   await expect(overlay.getByTestId("audience-value")).toContainText("2.000");
   await page.getByRole("button", { name: "Thử chia sẻ", exact: true }).click();
-  await expect(overlay.locator(".live-announcement")).toContainText(
-    /truyền âm|chia sẻ/i,
+  // A share must not displace the higher-priority communal celebration.
+  await expect(overlay.getByTestId("audience-milestone")).toContainText(
+    "2.000",
   );
+  expect(
+    temple.engine.snapshot().announcements.some((a) => a.kind === "share"),
+  ).toBe(true);
   const beforeReset = temple.engine.snapshot().progress;
   await request.post("/api/session/new");
   await expect(overlay.getByTestId("audience-value")).toContainText(/chờ|—/i);

@@ -77,7 +77,9 @@ function serveEmbedded(): express.RequestHandler {
 }
 
 const temple = createTempleApp(
-  process.env.TUTIEN_DB || process.env.TEMPLE_DB || join(dataDir, "tutien.sqlite"),
+  process.env.TUTIEN_DB ||
+    process.env.TEMPLE_DB ||
+    join(dataDir, "tutien.sqlite"),
 );
 temple.app.use(serveEmbedded());
 

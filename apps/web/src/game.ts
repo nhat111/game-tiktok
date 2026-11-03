@@ -5,8 +5,29 @@ import {
   type Visitor,
 } from "../../../packages/shared/src/index.ts";
 import type { TempleClient } from "./api";
+import { discipleSeat } from "./discipleLayout";
+import { CraneManager, generateCraneTextures } from "./cranes";
+import { SwordFormationManager, generateSwordTextures } from "./swords";
+
+export interface DiscipleStats {
+  id: string;
+  name: string;
+  text: string;
+  phase: string;
+  x: number;
+  y: number;
+  labelX: number;
+  labelY: number;
+  labelWidth: number;
+  labelHeight: number;
+  bodyTop: number;
+  bodyBottom: number;
+  frame: number;
+}
 
 export interface GameStats {
+  disciples: DiscipleStats[];
+  lastTarget?: { userId: string; action: string; x: number; y: number };
   ready: boolean;
   fps: number;
   visibleVisitors: number;
@@ -29,9 +50,14 @@ interface VisitorArt {
   sprite: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Ellipse;
   label: Phaser.GameObjects.Text;
+  enteredAt: number;
+  seat: ReturnType<typeof discipleSeat>;
+  name: string;
+  telemetry: DiscipleStats;
 }
 
-type ParticleKind = "qi-orb" | "petal" | "sword-ray" | "lightning-seg" | "spark";
+type ParticleKind =
+  "qi-orb" | "petal" | "sword-ray" | "lightning-seg" | "spark";
 
 interface Particle {
   image: Phaser.GameObjects.Image;
@@ -51,6 +77,7 @@ interface Particle {
 export function mountGame(parent: HTMLElement, client: TempleClient) {
   const capture = new URLSearchParams(location.search).has("capture");
   const stats: GameStats = {
+    disciples: [],
     ready: false,
     fps: 0,
     visibleVisitors: 0,
@@ -79,6 +106,8 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
     private ready = false;
     private hasSnapshot = false;
     private sessionId = "";
+    private serverOffset = 0;
+    private reconcile = false;
     private communalChannelUntil = 0;
     private audienceStartedAt = 0;
     private audienceEndsAt = 0;
@@ -87,6 +116,8 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
     private activeHallKey = "hall";
     private activeCauldronKey = "cauldron";
     private activeCultivatorKey = "cultivator";
+    private craneManager!: CraneManager;
+    private swordFormation!: SwordFormationManager;
 
     constructor() {
       super("linh-son");
@@ -120,9 +151,15 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
       ).matches;
 
       // Select active texture keys
-      this.activeHallKey = this.textures.exists("hall") ? "hall" : "hall-fallback";
-      this.activeCauldronKey = this.textures.exists("cauldron") ? "cauldron" : "cauldron-fallback";
-      this.activeCultivatorKey = this.textures.exists("cultivator") ? "cultivator" : "cultivator-fallback";
+      this.activeHallKey = this.textures.exists("hall")
+        ? "hall"
+        : "hall-fallback";
+      this.activeCauldronKey = this.textures.exists("cauldron")
+        ? "cauldron"
+        : "cauldron-fallback";
+      this.activeCultivatorKey = this.textures.exists("cultivator")
+        ? "cultivator"
+        : "cultivator-fallback";
 
       // Background hall
       this.add
@@ -145,6 +182,14 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
         .setDisplaySize(560, 640)
         .setDepth(1.5)
         .setBlendMode(Phaser.BlendModes.ADD);
+
+      // Sword formation & Bagua Dais
+      this.swordFormation = new SwordFormationManager();
+      this.swordFormation.create(this);
+
+      // Celestial Cranes in sky corridor
+      this.craneManager = new CraneManager();
+      this.craneManager.create(this);
 
       // Floating cauldron & pedestal
       this.cauldron = this.add
@@ -187,7 +232,15 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
       }
 
       this.unsubscribe = client.subscribe(() => this.sync());
-      this.events.once("shutdown", () => this.unsubscribe?.());
+      this.events.once("shutdown", () => {
+        this.unsubscribe?.();
+        this.craneManager?.destroy();
+        this.swordFormation?.destroy();
+      });
+      this.events.once("destroy", () => {
+        this.craneManager?.destroy();
+        this.swordFormation?.destroy();
+      });
 
       this.ready = true;
       stats.ready = true;
@@ -204,6 +257,9 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
     }
 
     private generateProceduralTextures() {
+      generateCraneTextures(this);
+      generateSwordTextures(this);
+
       // 1. "aura": 256×256 radial cyan-jade spirit aura
       if (!this.textures.exists("aura")) {
         const cAura = document.createElement("canvas");
@@ -319,8 +375,18 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
     }
 
     private sync() {
+      if (!client.connected) {
+        this.reconcile = true;
+        return;
+      }
       if (!this.ready || !client.state) return;
       const state = client.state;
+      this.serverOffset = state.serverTime - Date.now();
+      const bootstrap =
+        !this.hasSnapshot ||
+        state.session.id !== this.sessionId ||
+        this.reconcile;
+      this.reconcile = false;
       const ids = new Set(state.visitors.map((v) => v.id));
 
       for (const [id, art] of this.visitors) {
@@ -341,7 +407,30 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
                 ).color
               : 0x0c2426;
 
+          const seat = discipleSeat(v.slot);
+          const telemetry: DiscipleStats = {
+            id: v.id,
+            name: v.name,
+            text: "",
+            phase: "idle",
+            x: seat.x,
+            y: seat.y,
+            labelX: 0,
+            labelY: 0,
+            labelWidth: 0,
+            labelHeight: 0,
+            bodyTop: 0,
+            bodyBottom: 0,
+            frame: 1,
+          };
           this.visitors.set(v.id, {
+            enteredAt:
+              bootstrap || capture || this.reducedMotion
+                ? -Infinity
+                : this.time.now,
+            seat,
+            name: "",
+            telemetry,
             sprite: this.add
               .image(0, 0, this.activeCultivatorKey, (v.variant % 2) * 4 + 1)
               .setOrigin(0.5, 490 / 512),
@@ -354,19 +443,51 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
               v.realmIndex >= 3 ? 0.45 : 0.35,
             ),
             label: this.add
-              .text(0, 0, `${v.realmName} · ${v.name}`, {
+              .text(0, 0, "", {
                 fontFamily: '"Be Vietnam Pro"',
                 fontSize: "20px",
                 color: "#ecfdf5",
                 backgroundColor: "#0c2426e8",
-                padding: { left: 8, right: 8, top: 4, bottom: 4 },
+                padding: { left: 6, right: 6, top: 2, bottom: 2 },
               })
               .setOrigin(0.5, 0),
           });
         }
+        const art = this.visitors.get(v.id)!;
+        if (bootstrap) art.enteredAt = -Infinity;
+        art.seat = discipleSeat(v.slot);
+        if (
+          art.name !== v.name ||
+          art.telemetry.labelWidth > art.seat.labelWidth
+        ) {
+          art.name = v.name;
+          const chars = Array.from(v.name);
+          art.label.setText(v.name);
+          while (art.label.width > art.seat.labelWidth && chars.length > 1) {
+            chars.pop();
+            art.label.setText(chars.join("").trimEnd() + "…");
+          }
+        }
+        art.shadow.setFillStyle(
+          v.realmIndex >= 3
+            ? Phaser.Display.Color.HexStringToColor(
+                getRealm(v.realmIndex).color,
+              ).color
+            : 0x0c2426,
+        );
+        art.telemetry.name = v.name;
+        art.telemetry.text = art.label.text;
       }
+      stats.disciples = Array.from(
+        this.visitors.values(),
+        (art) => art.telemetry,
+      );
 
-      if (!this.hasSnapshot || state.session.id !== this.sessionId) {
+      if (
+        !this.hasSnapshot ||
+        state.session.id !== this.sessionId ||
+        bootstrap
+      ) {
         this.hasSnapshot = true;
         this.sessionId = state.session.id;
         this.seen = new Set(state.ceremonies.map((c) => c.id));
@@ -403,21 +524,34 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
       if (c.userId) {
         const v = visitors.find((item) => item.id === c.userId);
         if (v) {
-          const row = Math.floor(v.slot / 5);
-          const col = v.slot % 5;
-          const spread = 108 + row * 17;
-          targetX = 540 + (col - 2) * spread;
-          targetY = 1200 + row * 82;
+          const seat = discipleSeat(v.slot);
+          const art = this.visitors.get(v.id);
+          targetX = art?.sprite.x || seat.x;
+          targetY = art?.sprite.y || seat.y;
+          stats.lastTarget = {
+            userId: c.userId,
+            action,
+            x: targetX,
+            y: targetY,
+          };
         }
       }
 
       if (action === "tribulation-success") {
+        this.swordFormation?.triggerTribulation();
         this.spawnLightningStrike(targetX, targetY, true, intensity);
         return;
       }
       if (action === "tribulation-fail") {
+        this.swordFormation?.triggerTribulation();
         this.spawnLightningStrike(targetX, targetY, false, intensity);
         return;
+      }
+
+      if (action === "sword") {
+        this.swordFormation?.triggerBurst(intensity);
+      } else if (action === "audience-milestone" || action === "milestone") {
+        this.craneManager?.triggerFlock(5);
       }
 
       const amount =
@@ -447,8 +581,8 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
         if (action === "sword") {
           p.kind = "sword-ray";
           p.duration = 1800 + (i % 4) * 250;
-          p.x = 540 + Math.sin(angle) * 220;
-          p.y = 1280 + (i % 6) * 40;
+          p.x = targetX + Math.sin(angle) * 65;
+          p.y = targetY - 35 + (i % 6) * 8;
           p.vx = Math.sin(angle) * 40;
           p.vy = -(280 + (i % 5) * 40);
           p.size = 28;
@@ -467,8 +601,8 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
         ) {
           p.kind = i % 2 === 0 ? "petal" : "qi-orb";
           p.duration = 3200 + (i % 5) * 350;
-          p.x = 540 + Math.sin(angle) * 180;
-          p.y = 1120 + (i % 4) * 45;
+          p.x = targetX + Math.sin(angle) * 80;
+          p.y = targetY - 40 + (i % 4) * 12;
           p.vx = Math.sin(angle) * 55;
           p.vy = -(75 + (i % 7) * 20);
           p.size = p.kind === "petal" ? 22 : 16;
@@ -570,16 +704,13 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
     }
 
     private pose(v: Visitor, now: number): number {
-      if (now - v.joinedAt < 1400 || v.expiresAt - now < 1800) return 0; // Standing entry/exit
-      const age = now - Math.max(v.actionAt, v.joinedAt + 1400);
-
-      if (v.action && age >= 650 && age < 4200) {
-        if (v.action === "tribulation" || v.action === "sword") return 2; // Dharma-seal channeling
-        if (v.action === "elixir" || v.action === "vow") return 3; // Raising golden elixir orb
-        return 1; // Calm lotus meditation
+      const age = now - v.actionAt;
+      if (v.action && age >= 0 && age < 4200) {
+        if (v.action === "tribulation" || v.action === "sword") return 2;
+        if (v.action === "elixir" || v.action === "vow") return 3;
+        return 2;
       }
-      if (now < this.communalChannelUntil) return 2;
-      return 1;
+      return now < this.communalChannelUntil ? 2 : 1;
     }
 
     update(time: number, delta: number) {
@@ -587,7 +718,12 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
       const updateStart = performance.now();
       const state = client.state;
       const visualTime = capture ? 5000 : time;
-      const now = capture ? (state?.serverTime ?? Date.now()) + 6000 : Date.now();
+      const now = capture
+        ? (state?.serverTime ?? Date.now()) + 6000
+        : Date.now() + this.serverOffset;
+
+      this.swordFormation?.update(visualTime, delta, capture);
+      this.craneManager?.update(visualTime, delta, capture);
 
       if (state) {
         let mode: string = state.settings.camera;
@@ -655,45 +791,69 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
           const art = this.visitors.get(v.id);
           if (!art) continue;
 
-          const row = Math.floor(v.slot / 5);
-          const col = v.slot % 5;
-          const spread = 108 + row * 17;
-          const x = 540 + (col - 2) * spread;
-          const y = 1200 + row * 82;
-          const scale = 0.8 + row * 0.085;
-
-          const entry = Phaser.Math.Clamp((now - v.joinedAt) / 1400, 0, 1);
-          const exit = Phaser.Math.Clamp((v.expiresAt - now) / 1800, 0, 1);
-          const offset = (1 - entry) * 100 - (1 - exit) * 80;
-
-          const pose = this.pose(v, now);
+          const { x, y, size } = art.seat;
+          const age =
+            capture || this.reducedMotion ? Infinity : time - art.enteredAt;
+          const arriving = age < 650;
+          const settling = age >= 650 && age < 1100;
+          const entry = Phaser.Math.Clamp(age / 650, 0, 1);
+          const exit = Phaser.Math.Clamp((v.expiresAt - now) / 900, 0, 1);
+          const ease = 1 - Math.pow(1 - entry, 3);
+          const px = x + (1 - ease) * (x < 540 ? -32 : 32);
+          const py = y + (1 - ease) * 42;
+          const active =
+            !!v.action && now - v.actionAt >= 0 && now - v.actionAt < 4200;
+          const pose = arriving || exit < 1 ? 0 : this.pose(v, now);
+          const frame = (v.variant % 2) * 4 + pose;
           const breathe =
-            pose === 1 ? Math.sin(visualTime * 0.0015 + v.slot) * 1.4 : 0;
+            this.reducedMotion || capture
+              ? 0
+              : Math.sin(visualTime * 0.0015 + v.slot) * 0.7;
+          const settle = settling
+            ? Math.sin(((age - 650) / 450) * Math.PI) * 3
+            : 0;
+          const alpha = Math.min(entry, exit);
 
           art.sprite
-            .setFrame((v.variant % 2) * 4 + pose)
-            .setPosition(x, y + offset + breathe)
-            .setDisplaySize(154 * scale, 154 * scale)
-            .setAlpha(Math.min(entry, exit))
-            .setDepth(y);
-
+            .setFrame(frame)
+            .setPosition(px, py + breathe + settle)
+            .setDisplaySize(size, size)
+            .setAlpha(alpha)
+            .setDepth(py);
           art.shadow
-            .setPosition(x, y + 3)
-            .setScale(scale)
-            .setAlpha((v.realmIndex >= 3 ? 0.45 : 0.32) * Math.min(entry, exit))
-            .setDepth(y - 1);
-
+            .setPosition(px, py + 2)
+            .setScale(size / 154)
+            .setAlpha((active ? 0.65 : 0.3) * alpha)
+            .setDepth(py - 1);
           art.label
-            .setText(`${v.realmName} · ${v.name}`)
-            .setPosition(x, y + 7)
-            .setScale(Math.min(1, scale))
-            .setVisible(
-              entry === 1 &&
-                exit === 1 &&
-                !!v.action &&
-                now - v.actionAt < 5500,
-            )
+            .setPosition(px, py + 3)
+            .setAlpha(alpha)
+            .setVisible(true)
             .setDepth(2600);
+          const color = active ? "#fef08a" : "#ecfdf5";
+          if (art.label.style.color !== color) art.label.setColor(color);
+          const telemetry = art.telemetry;
+          telemetry.phase = arriving
+            ? "enter"
+            : settling
+              ? "settle"
+              : exit < 1
+                ? "leave"
+                : active
+                  ? "action"
+                  : "idle";
+          telemetry.x = px;
+          telemetry.y = py;
+          telemetry.frame = frame;
+          telemetry.labelX = px - art.label.width / 2;
+          telemetry.labelY = py + 3;
+          telemetry.labelWidth = art.label.width;
+          telemetry.labelHeight = art.label.height;
+          // Opaque seated sprite extents from the approved atlas (not transparent frame margins).
+          telemetry.bodyTop =
+            art.sprite.y -
+            (size * (490 - (pose === 0 ? 42 : pose === 3 ? 58 : 125))) / 512;
+          telemetry.bodyBottom = art.sprite.y;
         }
       }
 

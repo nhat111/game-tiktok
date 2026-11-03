@@ -22,13 +22,16 @@ test("audio activation is explicit in the game and absent from the admin preview
   await expect
     .poll(() =>
       page.evaluate(
-        () => (window as Window & { testMusic?: HTMLMediaElement }).testMusic?.currentTime ?? 0,
+        () =>
+          (window as Window & { testMusic?: HTMLMediaElement }).testMusic
+            ?.currentTime ?? 0,
       ),
     )
     .toBeGreaterThan(0);
   expect(
     await page.evaluate(
-      () => (window as Window & { testMusic?: HTMLMediaElement }).testMusic?.loop,
+      () =>
+        (window as Window & { testMusic?: HTMLMediaElement }).testMusic?.loop,
     ),
   ).toBe(true);
   await expect(

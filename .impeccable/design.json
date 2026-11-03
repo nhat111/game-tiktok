@@ -148,7 +148,18 @@
         "name": "mobile-max",
         "value": "760px"
       }
-    ]
+    ],
+    "streamLayout": {
+      "hudMaxNativeY": 480,
+      "informationSlot": "upper fixed-height slot; top-three boards/help replaced by prioritized events or approved vow excerpts",
+      "discipleRows": 8,
+      "discipleColumns": 5,
+      "discipleSeatY": "1138 + row * 106",
+      "discipleSpread": "146 + row * 9",
+      "discipleFrameSize": "96 + row",
+      "nameplateFontSize": 20,
+      "cameraDefault": "wide; autoCamera false; retain saved preferences"
+    }
   },
   "components": [
     {
@@ -187,7 +198,7 @@
       "name": "Shared sect progress",
       "kind": "custom",
       "refersTo": "temple-progress",
-      "description": "Container-scaled sect progress bar; semantic progressbar and golden astral styling.",
+      "description": "Slim semantic cultivation progress in the upper livestream HUD, separate from the disciple floor.",
       "html": "<div class=\"ds-temple\"><div class=\"ds-progress\"><div class=\"ds-progress-row\"><span>Tụ Linh Đại Trận</span><strong>120 <small>/ 250</small></strong></div><div class=\"ds-track\" role=\"progressbar\" aria-label=\"Linh khí tông môn\" aria-valuemin=\"0\" aria-valuemax=\"250\" aria-valuenow=\"120\"><span style=\"width:48%\"></span></div></div></div>",
       "css": ".ds-temple{font-family:\"Be Vietnam Pro\",sans-serif;container-type:inline-size;color:#f7fbf9;} .ds-progress{background:rgba(13,34,36,0.86);border:1px solid rgba(42,105,98,0.65);padding:3cqw 3.5cqw;border-radius:8px;} .ds-progress-row{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:2.3cqw;} .ds-progress strong{font-size:3.4cqw;color:#f6d27a;font-weight:600;font-variant-numeric:tabular-nums;} .ds-progress small{font-size:2.4cqw;color:#a7f3d0;font-weight:400;} .ds-track{height:4px;background:rgba(22,60,56,0.6);margin-top:2.5cqw;overflow:hidden;border-radius:2px;} .ds-track>span{display:block;height:100%;background:linear-gradient(90deg,#34d399,#f6d27a);transition:width .5s;} @media(prefers-reduced-motion:reduce){.ds-track>span{transition:none;}}"
     }

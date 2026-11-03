@@ -42,9 +42,15 @@ function unmixChroma(rawBuffer, width, height, channels) {
       const aSafe = Math.max(a, 0.08);
 
       // Unmix #FF00FF contribution ((1 - a) * 255) from R and B
-      let rClean = Math.min(255, Math.max(0, Math.round((r - (1 - a) * 255) / aSafe)));
+      let rClean = Math.min(
+        255,
+        Math.max(0, Math.round((r - (1 - a) * 255) / aSafe)),
+      );
       let gClean = Math.min(255, Math.max(0, Math.round(g / aSafe)));
-      let bClean = Math.min(255, Math.max(0, Math.round((b - (1 - a) * 255) / aSafe)));
+      let bClean = Math.min(
+        255,
+        Math.max(0, Math.round((b - (1 - a) * 255) / aSafe)),
+      );
 
       // Clamp residual magenta fringe
       if (rClean > gClean && bClean > gClean) {
@@ -65,11 +71,11 @@ function unmixChroma(rawBuffer, width, height, channels) {
 const rawHallJpg = new URL("linh_son_hall_1793506602631.jpg", root);
 const hallPng = new URL("linh-son-hall.png", root);
 if (existsSync(rawHallJpg)) {
-  await sharp(rawHallJpg.pathname)
-    .png()
-    .toFile(hallPng.pathname);
+  await sharp(rawHallJpg.pathname).png().toFile(hallPng.pathname);
   if (!existsSync(new URL("linh-son-concept.jpg", docsRef))) {
-    await sharp(rawHallJpg.pathname).jpeg({ quality: 95 }).toFile(new URL("linh-son-concept.jpg", docsRef).pathname);
+    await sharp(rawHallJpg.pathname)
+      .jpeg({ quality: 95 })
+      .toFile(new URL("linh-son-concept.jpg", docsRef).pathname);
   }
 }
 
@@ -78,24 +84,31 @@ const rawDinhJpg = new URL("tu_linh_dinh_1793506705952.jpg", root);
 const dinhPng = new URL("tu-linh-dinh.png", root);
 if (existsSync(rawDinhJpg)) {
   const dinhImg = sharp(rawDinhJpg.pathname);
-  const { data, info } = await dinhImg.raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await dinhImg
+    .raw()
+    .toBuffer({ resolveWithObject: true });
   const unmixedDinh = unmixChroma(data, info.width, info.height, info.channels);
   await sharp(unmixedDinh, {
-    raw: { width: info.width, height: info.height, channels: 4 }
+    raw: { width: info.width, height: info.height, channels: 4 },
   })
     .png()
     .toFile(dinhPng.pathname);
 }
 
 // 3. Prepare cultivators-source.png with chroma unmixing
-const rawCultivatorsJpg = new URL("cultivators_source_atlas_1793506710561.jpg", root);
+const rawCultivatorsJpg = new URL(
+  "cultivators_source_atlas_1793506710561.jpg",
+  root,
+);
 const cultivatorsSourcePng = new URL("cultivators-source.png", root);
 if (existsSync(rawCultivatorsJpg)) {
   const cultImg = sharp(rawCultivatorsJpg.pathname);
-  const { data, info } = await cultImg.raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await cultImg
+    .raw()
+    .toBuffer({ resolveWithObject: true });
   const unmixedCult = unmixChroma(data, info.width, info.height, info.channels);
   await sharp(unmixedCult, {
-    raw: { width: info.width, height: info.height, channels: 4 }
+    raw: { width: info.width, height: info.height, channels: 4 },
   })
     .png()
     .toFile(cultivatorsSourcePng.pathname);
@@ -113,7 +126,10 @@ const dinhSource = await sharp(dinhPng.pathname)
   .raw()
   .toBuffer({ resolveWithObject: true });
 const { width: dW, height: dH, channels: dC } = dinhSource.info;
-let dMinX = dW, dMinY = dH, dMaxX = 0, dMaxY = 0;
+let dMinX = dW,
+  dMinY = dH,
+  dMaxX = 0,
+  dMaxY = 0;
 for (let y = 0; y < dH; y++) {
   for (let x = 0; x < dW; x++) {
     const alpha = dinhSource.data[(y * dW + x) * dC + 3];
@@ -153,10 +169,14 @@ const frames = [];
 for (let row = 0; row < 2; row++) {
   const bounds = [];
   for (let col = 0; col < 4; col++) {
-    let minX = cellW, minY = cellH, maxX = 0, maxY = 0;
+    let minX = cellW,
+      minY = cellH,
+      maxX = 0,
+      maxY = 0;
     for (let y = 0; y < cellH; y++) {
       for (let x = 0; x < cellW; x++) {
-        const a = cultSource.data[((row * cellH + y) * cW + col * cellW + x) * cC + 3];
+        const a =
+          cultSource.data[((row * cellH + y) * cW + col * cellW + x) * cC + 3];
         if (a > 32) {
           minX = Math.min(minX, x);
           minY = Math.min(minY, y);
@@ -219,10 +239,12 @@ await sharp({
   .toFile(new URL("cultivators.png", root).pathname);
 
 // 7. Generate checkerboard QA preview sheet (docs/qa/cultivators-preview.png)
-const checkW = 2048, checkH = 1024, squareSize = 32;
+const checkW = 2048,
+  checkH = 1024,
+  squareSize = 32;
 const checkBuf = Buffer.alloc(checkW * checkH * 4);
 for (let y = 0; y < checkH; y++) {
-  const isBaseline = (y === 490 || y === 1002);
+  const isBaseline = y === 490 || y === 1002;
   for (let x = 0; x < checkW; x++) {
     const idx = (y * checkW + x) * 4;
     if (isBaseline) {
@@ -232,7 +254,8 @@ for (let y = 0; y < checkH; y++) {
       checkBuf[idx + 2] = 55;
       checkBuf[idx + 3] = 255;
     } else {
-      const isDark = ((Math.floor(x / squareSize) + Math.floor(y / squareSize)) % 2) === 0;
+      const isDark =
+        (Math.floor(x / squareSize) + Math.floor(y / squareSize)) % 2 === 0;
       const c = isDark ? 42 : 72;
       checkBuf[idx] = c;
       checkBuf[idx + 1] = c + 4;
@@ -249,7 +272,9 @@ const checkBase = await sharp(checkBuf, {
   .toBuffer();
 
 await sharp(checkBase)
-  .composite([{ input: new URL("cultivators.png", root).pathname, left: 0, top: 0 }])
+  .composite([
+    { input: new URL("cultivators.png", root).pathname, left: 0, top: 0 },
+  ])
   .png()
   .toFile(new URL("cultivators-preview.png", docsQa).pathname);
 
@@ -266,7 +291,9 @@ for (const [file, requireAlpha] of [
   const stats = await img.stats();
   const alpha = meta.hasAlpha ? stats.channels.at(-1) : null;
   if (requireAlpha && (!alpha || alpha.min !== 0 || alpha.max !== 255)) {
-    throw new Error(`${file}: missing useful alpha (min=${alpha?.min}, max=${alpha?.max})`);
+    throw new Error(
+      `${file}: missing useful alpha (min=${alpha?.min}, max=${alpha?.max})`,
+    );
   }
   const decodedBytes = meta.width * meta.height * (meta.hasAlpha ? 4 : 3);
   totalDecodedBytes += decodedBytes;
@@ -281,14 +308,18 @@ for (const [file, requireAlpha] of [
 }
 
 if (totalDecodedBytes >= 32 * 1024 * 1024) {
-  throw new Error(`Total decoded texture memory exceeds budget: ${totalDecodedBytes} >= 32MB`);
+  throw new Error(
+    `Total decoded texture memory exceeds budget: ${totalDecodedBytes} >= 32MB`,
+  );
 }
 
 await mkdir(docsQa.pathname, { recursive: true });
 await writeFile(
   new URL("assets.json", docsQa).pathname,
-  JSON.stringify(reports, null, 2) + "\n"
+  JSON.stringify(reports, null, 2) + "\n",
 );
 
 console.log("Assets report:", JSON.stringify(reports, null, 2));
-console.log(`Total decoded bytes: ${(totalDecodedBytes / (1024 * 1024)).toFixed(2)} MB (< 32 MB budget)`);
+console.log(
+  `Total decoded bytes: ${(totalDecodedBytes / (1024 * 1024)).toFixed(2)} MB (< 32 MB budget)`,
+);

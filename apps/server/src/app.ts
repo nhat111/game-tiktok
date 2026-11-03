@@ -19,13 +19,15 @@ import {
 } from "./connectors.ts";
 
 export function createTempleApp(
-  dbPath = process.env.TUTIEN_DB ?? process.env.TEMPLE_DB ?? "data/tutien.sqlite",
+  dbPath = process.env.TUTIEN_DB ??
+    process.env.TEMPLE_DB ??
+    "data/tutien.sqlite",
   now: () => number = Date.now,
   rng: () => number = Math.random,
+  narrator: Narrator = new Narrator(),
 ) {
   const store = new Store(dbPath),
     engine = new Engine(store, now, rng),
-    narrator = new Narrator(),
     app = express(),
     server = createServer(app);
   app.disable("x-powered-by");
@@ -86,38 +88,64 @@ export function createTempleApp(
   let connector: LiveConnector = new MockConnector((e) => engine.ingest(e));
   let switching = false;
   app.get("/api/narrator", async (_req, res) =>
-    res.json(await narrator.status()),
+    res.json(await narrator.status(engine.snapshot().settings.narratorVoice)),
   );
-  app.get("/api/narration/:id.wav", async (req, res) => {
-    const id = req.params.id;
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        id,
-      )
-    ) {
-      res.status(404).json({ error: "Không tìm thấy lời tri ân." });
-      return;
-    }
-    const announcement = engine.announcement(id);
-    if (!announcement) {
-      res.status(410).json({ error: "Lời tri ân đã hết hạn." });
-      return;
-    }
-    if (!(await narrator.status()).available) {
-      res.status(503).json({ error: "Giọng đọc chưa khả dụng." });
-      return;
-    }
-    try {
-      const audio = await narrator.audio(announcement);
-      if (!engine.announcement(id)) {
+  app.get(
+    ["/api/narration/:id/audio", "/api/narration/:id.wav"],
+    async (req, res) => {
+      const id = req.params.id;
+      if (
+        typeof id !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          id,
+        )
+      ) {
+        res.status(404).json({ error: "Không tìm thấy lời tri ân." });
+        return;
+      }
+      const announcement = engine.announcement(id);
+      if (!announcement) {
         res.status(410).json({ error: "Lời tri ân đã hết hạn." });
         return;
       }
-      res.type("audio/wav").send(audio);
-    } catch {
-      res.status(503).json({ error: "Không thể tạo lời đọc lúc này." });
-    }
-  });
+      if (req.path.endsWith(".wav") && narrator.contentType !== "audio/wav") {
+        res
+          .status(406)
+          .json({ error: "Giọng đọc này không hỗ trợ định dạng WAV." });
+        return;
+      }
+      const voice = engine.snapshot().settings.narratorVoice;
+      const controller = new AbortController();
+      const disconnected = () => {
+        if (!res.writableEnded) controller.abort();
+      };
+      res.on("close", disconnected);
+      try {
+        const status = await narrator.status(voice);
+        if (controller.signal.aborted || res.destroyed) return;
+        if (!status.available) {
+          res.status(503).json({ error: "Giọng đọc chưa khả dụng." });
+          return;
+        }
+        const audio = await narrator.audio(
+          announcement,
+          voice,
+          controller.signal,
+        );
+        if (controller.signal.aborted || res.destroyed) return;
+        if (!engine.announcement(id)) {
+          res.status(410).json({ error: "Lời tri ân đã hết hạn." });
+          return;
+        }
+        res.type(audio.contentType).send(audio.bytes);
+      } catch {
+        if (!controller.signal.aborted && !res.destroyed)
+          res.status(503).json({ error: "Không thể tạo lời đọc lúc này." });
+      } finally {
+        res.off("close", disconnected);
+      }
+    },
+  );
   app.get("/api/health", (_req, res) =>
     res.json({ ok: true, app: "tu-tien-online", version: 1 }),
   );
@@ -163,7 +191,10 @@ export function createTempleApp(
     engine.updateMappings(mappings);
     res.json(engine.snapshot(true));
   });
-  const handleModeratePrayer = (req: express.Request, res: express.Response) => {
+  const handleModeratePrayer = (
+    req: express.Request,
+    res: express.Response,
+  ) => {
     const id = z.coerce.number().int().positive().parse(req.params.id);
     const { status } = z
       .object({ status: z.enum(["approved", "rejected"]) })
