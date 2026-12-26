@@ -47,6 +47,6 @@
     "vite": "^6.3.0"
   },
   "optionalDependencies": {
-    "tiktok-live-connector": "^2.1.0"
+    "tiktok-live-connector": "2.4.0"
   }
 }

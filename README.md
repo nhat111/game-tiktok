@@ -1,5 +1,49 @@
-[![Build desktop app](https://github.com/mashupsolution/an-nhien-pagoda/actions/workflows/build.yml/badge.svg)](https://github.com/mashupsolution/an-nhien-pagoda/actions/workflows/build.yml) <br>
-# Tu Tiên Online LIVE — Đỉnh Linh Sơn Vân Hải
+# Game live TikTok: giữ núi Linh Sơn
+
+Repo này lấy **Tu Tiên Online LIVE** làm bản gốc rồi phát triển tiếp.
+
+## Chạy thử trên Windows
+
+1. Cài **Node.js 24** (bản Windows Installer) từ https://nodejs.org và **Git** từ https://git-scm.com. Cài xong mở cửa sổ **PowerShell mới**.
+2. Tải code và cài thư viện:
+
+   ```powershell
+   git clone https://github.com/nhat111/game-tiktok
+   cd game-tiktok
+   npm.cmd ci --ignore-scripts
+   ```
+
+   Dùng `npm.cmd` để không vướng lỗi "running scripts is disabled" của PowerShell. `--ignore-scripts` tắt script tự chạy lúc cài, game không cần script nào.
+
+3. Chạy game:
+
+   ```powershell
+   npm.cmd run dev
+   ```
+
+   Khi thấy dòng `Tu Tiên Online LIVE · http://127.0.0.1:3001/admin` là được. Bấm Ctrl+C để dừng.
+
+4. Mở http://127.0.0.1:3001/game ở một tab và http://127.0.0.1:3001/admin ở tab kia. Trong trang quản trị bấm **Chạy mô phỏng**: đệ tử mẫu hiện ra và tự gõ lệnh, không cần tài khoản TikTok.
+
+Cổng 3001 đang bận thì chạy `$env:PORT=3002; npm.cmd run dev` rồi đổi số cổng trong địa chỉ. Dữ liệu nằm ở `data/tutien.sqlite`; muốn chơi lại từ đầu thì dừng game rồi xoá thư mục `data`.
+
+## Nguồn và giấy phép
+
+- Bản gốc: https://github.com/mashupsolution/tu-tien-online của **mashupsolution**, commit `5da3114`. Lịch sử commit gốc được giữ nguyên trong repo này.
+- Repo gốc **không có file LICENSE**. Chủ repo trả lời trong [issue #1](https://github.com/mashupsolution/tu-tien-online/issues/1) (8/11/2026) rằng game phát hành theo giấy phép **MIT**, được tự do sửa. Trước khi bán hay phát hành, nên xin tác giả thêm file LICENSE để có giấy tờ rõ ràng.
+- `tiktok-live-connector` được ghim ở **2.4.0 (MIT)**. Từ 2.4.1 thư viện này là AGPL-3.0, phát hành game kèm nó thì phải mở mã nguồn, nên đừng nâng cấp nếu muốn giữ kín code.
+- Giấy phép của các phần khác nằm trong `docs/licenses/`; mỗi thư viện npm kèm giấy phép riêng trong `node_modules`.
+
+## Khác với bản gốc
+
+- Ghim `tiktok-live-connector` 2.4.0, bỏ `pnpm-lock.yaml` và `yarn.lock` vì chúng vẫn trỏ về phiên bản khác; dùng npm.
+- Workflow dựng bản desktop chỉ chạy khi bấm tay.
+
+---
+
+Phần dưới là README của bản gốc.
+
+## Tu Tiên Online LIVE — Đỉnh Linh Sơn Vân Hải
 
 > *Tụ linh vân hải, nhất niệm phi thăng.*
 

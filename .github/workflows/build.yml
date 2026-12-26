@@ -1,10 +1,8 @@
 name: Build desktop app
 
+# Bản này chỉ chạy khi bấm tay trong tab Actions. Bản gốc chạy ở mỗi lần push,
+# gồm cả máy macOS và Windows, dễ tốn hết phút Actions của repo private.
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
-  pull_request:
   workflow_dispatch:
 
 # Least privilege by default; only the release job can write.
