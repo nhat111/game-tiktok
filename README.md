@@ -45,7 +45,7 @@ Có dấu hay không dấu, chữ hoa hay thường, thêm `!` đều được, 
 
 Chạy game như mục trên. Nếu đang ở bản cũ: Ctrl+C, `git pull`, `npm.cmd ci --ignore-scripts`, rồi `npm.cmd run dev`.
 
-1. Mở http://127.0.0.1:3001/admin. Ở mục **Tương tác thử**, bấm **Vào sân**. Lò luyện đan ở giữa biến mất, một tu sĩ hiện ra ở hàng trước, khoảng một giây sau có 3 Cáo Lửa.
+1. Mở http://127.0.0.1:3001/admin. Ở mục **Tương tác thử**, bấm **Vào sân**. Dòng hướng dẫn ở giữa sân biến mất, một tu sĩ hiện ra ở hàng trước, khoảng một giây sau có 3 Cáo Lửa.
 2. Bấm **Ra chiêu**. Một tia kiếm lớn bay lên, số sát thương hiện trên đầu quái. Bấm lại ngay thì báo "Chiêu chưa hồi".
 3. Chọn **15 người giả** rồi bấm **Chạy mô phỏng**. Mở thêm http://127.0.0.1:3001/game để xem khung dọc. Khoảng 2 phút là gặp boss, thắng thì hiện "Qua ải" kèm tên người đánh mạnh nhất.
 4. Chờ có người lên cấp 5 trở lên, nhìn **Bảng Phong Thần Cảnh Giới**. Ctrl+C dừng game, chạy lại, rồi bấm **Chạy mô phỏng**: mọi người vào lại với cấp cũ, ải quay về 1.
@@ -63,11 +63,21 @@ Bản này để xem thử trên điện thoại, chỉ chạy mô phỏng. Lúc
 2. Bấm **New** rồi **Blueprint**. Cho Render quyền đọc repo `game-tiktok`, rồi bấm **Connect** cạnh tên repo.
 3. Chọn nhánh `main`. Ở ô **ADMIN_PASSWORD**, tự đặt mật khẩu từ 12 ký tự, đừng dùng lại mật khẩu ở nơi khác.
 4. Kiểm tra gói là **Free** rồi bấm **Deploy Blueprint**, chờ tới khi trạng thái là **Live**.
-5. Mở địa chỉ `https://….onrender.com` mà Render cho. Trang đó là game, ai có link cũng xem được. Thêm `/admin` vào cuối để vào trang điều khiển, nhập mật khẩu rồi bấm **Chạy mô phỏng**.
+5. Mở địa chỉ `https://….onrender.com` mà Render cho. Trang đó là trang chơi chung, xem mục ngay dưới. Thêm `/game` vào cuối để chỉ xem, thêm `/admin` để vào trang điều khiển bằng mật khẩu.
 
 Chưa thấy ô mật khẩu, hoặc muốn đổi: mở service `game-tiktok` trong Render, vào **Environment**, thêm hoặc sửa `ADMIN_PASSWORD`, lưu và deploy lại. Thiếu mật khẩu thì server không khởi động.
 
-Nên biết trước:
+### Chơi chung với bạn bè
+
+1. Gửi link `https://….onrender.com/choi`. Bạn bè mở link, nhập tên rồi bấm **Vào sân**, không cần mật khẩu. Một người vào là quái tới ngay, sân vắng thì có người máy đánh cùng cho đủ 5.
+2. **Đánh** ra chiêu, **Tu** hồi máu, **Độ kiếp** sáng lên khi tới cấp 10, 20, 30… và đủ EXP. Mũi tên vàng chỉ vào nhân vật của mình.
+3. Rời trang hoặc khoá máy quá 20 giây thì rời sân. Mở lại bằng đúng trình duyệt đó thì nhận lại nhân vật cũ.
+
+Chủ game quản lý ở `/admin`, mục **Trang chơi chung**: đóng hoặc mở trang, và mời từng người ra. Người bị mời ra mất nhân vật đó, và mạng của họ chờ 5 phút mới vào lại được. Render khởi động lại thì công tắc về lại **mở**. Muốn đóng hẳn thì thêm biến `PUBLIC_PLAY` = `0` trong **Environment**.
+
+Đã có sẵn: sân tối đa 40 người, mỗi mạng tối đa 8 người, giới hạn tốc độ bấm, tên 2 đến 16 ký tự và lọc từ tục rõ ràng. Bộ lọc không bắt được mọi cách viết, nên vẫn cần để mắt. Trên PC thì trang này tắt sẵn, bật trong `/admin` rồi mở http://127.0.0.1:3001/choi. Lúc nối TikTok thật thì trang tự đóng, và nhân vật chơi trên web lưu riêng với người xem TikTok.
+
+### Nên biết trước
 
 - Không ai mở trong 15 phút thì web ngủ, lần mở sau chờ khoảng một phút.
 - Mỗi lần ngủ, khởi động lại hay deploy là **mất hết dữ liệu người chơi** và phải đăng nhập lại.
@@ -202,7 +212,7 @@ Nếu `.env` cũ còn đặt `PORT=3000` và `di-chua-online` đang dùng cổng
 - **Bia Đạo Tâm**: Duyệt hoặc Ẩn từng lời thề của đệ tử.
 - **Linh bảo**: ánh xạ mã quà thật sang hiệu ứng tiên cảnh và điểm công huân.
 - **Cài đặt**: âm lượng tiên cảnh, thời gian chờ, tự chuyển góc nhìn toàn cảnh/cận cảnh, Tiên Âm dẫn truyện, đường dẫn OBS và kết nối TikTok.
-- Bản xem trước trong quản trị luôn tắt tiếng. Nhạc tiên cảnh phát lặp lại với thanh âm nền riêng, âm thanh linh bảo có thanh riêng. Trên trình duyệt thường cần bấm **Bật âm thanh** ở Đỉnh Linh Sơn.
+- Bản xem trước trong quản trị luôn tắt tiếng. Âm thanh luôn tắt khi mới mở trang, bấm **Bật tiếng** thì nghe và **Tắt tiếng** thì dừng. Nhạc là tiếng đàn gảy thưa, tính ngay trong trình duyệt bằng `apps/web/src/pluck.ts`, không dùng tệp nhạc nào.
 - **Phát lại** tạo sự kiện thử mới từ 20 sự kiện gần nhất. Hành động hợp lệ có thể cộng điểm thêm; đây không phải chức năng khôi phục dữ liệu. Nguồn `replay` được ghi riêng trong lịch sử.
 
 ### Bảng tri ân và Phong Thần theo phiên LIVE

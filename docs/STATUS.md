@@ -82,7 +82,7 @@
 ## Wave 1: Xianxia Re-Skin & Visual Assets (Delivered)
 - Asset replacement: Đỉnh Linh Sơn Vân Hải background (`linh-son-hall.webp`), Tứ Linh Đỉnh bronze-jade cauldron (`tu-linh-dinh.webp`), 40 disciples in robes (`cultivators.png`), circular jade dais, spiritual qi flames, flying jade swords.
 - Visual theme: Celadon & Gold (**Vân Ngọc & Kim Quang**) palette, deep jade (#0b1d19), misty celadon (#1b3b35, #2e5950), golden highlights (#f6d365, #fda085, #e5b869).
-- Xianxia soundtrack: `music.mp3` guzheng / flute / chime meditation audio.
+- Xianxia soundtrack: soft plucked strings synthesized in the browser (replaced the first looped track).
 
 ## Verification Summary
 - `npm run check`: 0 errors.

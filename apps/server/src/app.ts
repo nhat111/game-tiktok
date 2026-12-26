@@ -13,6 +13,7 @@ import { CFG } from "../../../packages/shared/src/combat.ts";
 import { Store } from "./store.ts";
 import { Engine } from "./engine.ts";
 import { Narrator } from "./narrator.ts";
+import { PublicPlay, addressOf } from "./play.ts";
 import { AccessGuard, type PublicAccess } from "./access.ts";
 import {
   MockConnector,
@@ -21,6 +22,7 @@ import {
 } from "./connectors.ts";
 
 const MAX_PUBLIC_VIEWERS = 100;
+const MAX_VIEWERS_PER_ADDRESS = 20;
 
 export function createTempleApp(
   dbPath = process.env.TUTIEN_DB ??
@@ -30,12 +32,21 @@ export function createTempleApp(
   rng: () => number = Math.random,
   narrator: Narrator = new Narrator(),
   access?: PublicAccess,
+  // Trên PC thì tắt tới khi bật trong trang quản trị. Trên mạng thì mở sẵn, trừ khi đặt PUBLIC_PLAY=0.
+  playByDefault = !!access && process.env.PUBLIC_PLAY !== "0",
 ) {
   const store = new Store(dbPath),
     engine = new Engine(store, now, rng),
     app = express(),
     server = createServer(app);
-  const guard = access && new AccessGuard(access, now);
+  const play = new PublicPlay(engine, playByDefault);
+  const guard =
+    access &&
+    new AccessGuard(access, now, () => (play.open ? "/choi" : "/game"));
+  const snapshot = (admin = false) => ({
+    ...engine.snapshot(admin),
+    play: play.status(admin),
+  });
   app.disable("x-powered-by");
   if (guard) app.use(guard.router());
   app.use(express.json({ limit: "32kb" }));
@@ -61,13 +72,17 @@ export function createTempleApp(
   });
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   const adminClients = new WeakSet<WebSocket>();
+  const viewersAt = new Map<string, number>();
   server.on("upgrade", (req, socket, head) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const host = (req.headers.host ?? "").split(":")[0];
     const admin = url.searchParams.get("role") === "admin";
+    const address = addressOf(req, !!guard);
     const allowed = guard
       ? guard.upgradeAllowed(req, admin) &&
-        (admin || wss.clients.size < MAX_PUBLIC_VIEWERS)
+        (admin ||
+          (wss.clients.size < MAX_PUBLIC_VIEWERS &&
+            (viewersAt.get(address) ?? 0) < MAX_VIEWERS_PER_ADDRESS))
       : ["localhost", "127.0.0.1"].includes(host) &&
         (!req.headers.origin ||
           req.headers.origin === `http://${req.headers.host}`);
@@ -76,7 +91,31 @@ export function createTempleApp(
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
+      // Gói quá lớn hoặc sai định dạng thì ws báo "error". Không bắt thì cả server dừng.
+      ws.on("error", () => ws.terminate());
       if (admin) adminClients.add(ws);
+      else {
+        viewersAt.set(address, (viewersAt.get(address) ?? 0) + 1);
+        ws.on("close", () => {
+          const left = (viewersAt.get(address) ?? 1) - 1;
+          if (left) viewersAt.set(address, left);
+          else viewersAt.delete(address);
+        });
+      }
+      alive.add(ws);
+      ws.on("pong", () => alive.add(ws));
+      if (url.searchParams.get("role") === "play") {
+        const player = play.connect(
+          address,
+          (update) => {
+            if (ws.readyState === WebSocket.OPEN)
+              ws.send(JSON.stringify({ type: "play", play: update }));
+          },
+          () => ws.close(1008),
+        );
+        ws.on("message", (data) => play.receive(player, String(data)));
+        ws.on("close", () => play.disconnect(player));
+      }
       wss.emit("connection", ws, req);
     });
   });
@@ -85,7 +124,7 @@ export function createTempleApp(
       ws.send(
         JSON.stringify({
           type: "snapshot",
-          state: engine.snapshot(adminClients.has(ws)),
+          state: snapshot(adminClients.has(ws)),
         }),
       );
   };
@@ -93,11 +132,32 @@ export function createTempleApp(
   engine.onChange = () => {
     for (const client of wss.clients) send(client);
   };
+  // Lỗi trong một nhịp, ví dụ đĩa đầy, không được làm dừng cả server.
+  const safely = (task: () => void) => {
+    try {
+      task();
+    } catch (error) {
+      console.error(
+        "Một nhịp của game gặp lỗi:",
+        error instanceof Error ? error.message : "UnknownError",
+      );
+    }
+  };
   const heartbeat = setInterval(() => {
-    engine.tick();
+    safely(() => engine.tick());
     for (const client of wss.clients) send(client);
   }, 2000);
   heartbeat.unref();
+  const playTimer = setInterval(() => safely(() => play.tick()), 1000);
+  playTimer.unref();
+  // Điện thoại mất sóng không báo đóng kết nối, nên phải hỏi thăm để dọn.
+  const alive = new WeakSet<WebSocket>();
+  const pingTimer = setInterval(() => {
+    for (const client of wss.clients)
+      if (alive.delete(client)) client.ping();
+      else client.terminate();
+  }, 20_000);
+  pingTimer.unref();
   let idleTicks = 0,
     combatFailed = false;
   const combatTimer = setInterval(() => {
@@ -188,8 +248,8 @@ export function createTempleApp(
   app.get("/api/health", (_req, res) =>
     res.json({ ok: true, app: "tu-tien-online", version: 1 }),
   );
-  app.get("/api/state", (_req, res) => res.json(engine.snapshot()));
-  app.get("/api/admin", (_req, res) => res.json(engine.snapshot(true)));
+  app.get("/api/state", (_req, res) => res.json(snapshot()));
+  app.get("/api/admin", (_req, res) => res.json(snapshot(true)));
   app.post("/api/events", (req, res) => {
     const event = liveEventSchema.parse(req.body);
     if (event.source !== "mock") {
@@ -197,6 +257,21 @@ export function createTempleApp(
       return;
     }
     res.json(engine.ingest(event));
+  });
+  app.put("/api/play", (req, res) => {
+    const { open } = z.object({ open: z.boolean() }).parse(req.body);
+    if (open && engine.isLiveSession) {
+      res.status(409).json({
+        error: "Đây là phiên TikTok. Về mô phỏng và bắt đầu phiên mới rồi mở.",
+      });
+      return;
+    }
+    play.setOpen(open);
+    res.json(snapshot(true));
+  });
+  app.delete("/api/play/players/:id", (req, res) => {
+    if (play.kick(req.params.id)) res.json(snapshot(true));
+    else res.status(404).json({ error: "Người này không còn trên sân." });
   });
   app.put("/api/settings", (req, res) => {
     engine.updateSettings(settingsSchema.parse(req.body));
@@ -356,10 +431,13 @@ export function createTempleApp(
     server,
     engine,
     store,
+    play,
     wss,
     async close() {
       clearInterval(heartbeat);
       clearInterval(combatTimer);
+      clearInterval(playTimer);
+      clearInterval(pingTimer);
       await narrator.close();
       await connector.stop();
       for (const client of wss.clients) client.terminate();

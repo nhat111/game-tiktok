@@ -19,7 +19,8 @@ const SESSION_MS = 12 * 60 * 60 * 1000;
 const MAX_SESSIONS = 50;
 const MAX_FAILURES = 10;
 const FAILURE_WINDOW_MS = 60 * 1000;
-const VIEW_PAGES = ["/game", "/overlay"];
+// /choi vào không cần mật khẩu, nhưng chỉ gửi được lệnh của chính mình qua WebSocket (play.ts).
+const VIEW_PAGES = ["/game", "/overlay", "/choi"];
 const VIEW_API = ["/api/health", "/api/state"];
 
 /** Mặc định chỉ chạy trong máy. Trên Render, hoặc khi đặt TUTIEN_PUBLIC=1, thiếu mật khẩu thì ném lỗi để server không khởi động. */
@@ -74,6 +75,7 @@ export class AccessGuard {
   constructor(
     private readonly access: PublicAccess,
     private readonly now: () => number = Date.now,
+    private readonly home: () => string = () => "/game",
   ) {
     this.expected = digest(access.password);
   }
@@ -150,7 +152,7 @@ export class AccessGuard {
       }
       next();
     });
-    router.get("/", (_req, res) => res.redirect("/game"));
+    router.get("/", (_req, res) => res.redirect(this.home()));
     router.get("/login", (req, res) => {
       if (this.isAdmin(req)) res.redirect("/admin");
       else res.set("Cache-Control", "no-store").send(loginPage());

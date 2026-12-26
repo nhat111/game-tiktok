@@ -5,7 +5,6 @@
   "artDirection": "docs/ART_DIRECTION.md",
   "prompts": "docs/ASSET_PROMPTS.md",
   "normalization": "node scripts/normalize-assets.mjs",
-  "musicSynthesis": "node scripts/generate-music.mjs",
   "assets": [
     {
       "file": "linh-son-hall.webp",
@@ -34,17 +33,7 @@
       "source": "cultivators_source_atlas_1793506710561.jpg -> cultivators-source.png",
       "prompt": "2.5D Xianxia character sprite atlas, 4 equal cols x 2 equal rows on #FF00FF backdrop. Row 1: female daoist in celadon silk robes, black hair bun with jade hairpin and ribbons; Row 2: male daoist in cyan/white robes with topknot and jade crown. Col 1: standing hands behind back; Col 2: lotus meditation posture; Col 3: deep cultivation absorbing golden aura; Col 4: offering glowing golden pearl. Rear view facing cauldron.",
       "status": "chroma unmixed; sliced 4x2; uniform row scale applied; baseline normalized to y=490 (pivot y=0.957); verified min=0, max=255 alpha; zero magenta fringe on QA preview"
-    },
-    {
-      "file": "music.mp3",
-      "role": "ethereal pentatonic Xianxia ambient loop",
-      "sizeBytes": 1153678,
-      "duration": 48.0,
-      "format": "192kbps CBR stereo MP3 @ 44.1kHz",
-      "scale": "D Major Pentatonic (D, E, F#, A, B across octaves 2-6)",
-      "layers": "Warm breathing D2/A2 drone + airy Xiao bamboo flute phrases + plucked Guzheng arpeggios with 380ms/760ms mountain echo + jade wind chimes",
-      "loop": "3.0s equal-power cosine crossfade; 0-click seamless loop; normalized to -6 dBFS peak with -18.5 dBFS RMS headroom"
     }
   ],
-  "provenance": "AI-generated original Xianxia art for Tu Tiên Online LIVE with strict chroma keying, normalized deterministically via sharp. Original high-res source PNGs retained. Procedural stereo audio synthesized via node + ffmpeg. Total decoded texture memory is 16.86 MB (< 32 MB budget)."
+  "provenance": "AI-generated original Xianxia art for Tu Tiên Online LIVE with strict chroma keying, normalized deterministically via sharp. Original high-res source PNGs retained. Sound is synthesized in the browser by apps/web/src/pluck.ts. Total decoded texture memory is 16.86 MB (< 32 MB budget)."
 }

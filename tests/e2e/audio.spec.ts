@@ -1,44 +1,29 @@
 import { test, expect } from "./fixture";
-test("audio activation is explicit in the game and absent from the admin preview", async ({
+test("sound is off until tapped, can be switched off again, and is absent from the admin preview", async ({
   page,
 }) => {
   await page.goto("/admin");
-  await expect(
-    page.getByRole("button", { name: "Bật âm thanh", exact: true }),
-  ).toHaveCount(0);
+  const on = page.getByRole("button", { name: "Bật âm thanh", exact: true });
+  const off = page.getByRole("button", { name: "Tắt âm thanh", exact: true });
+  await expect(on).toHaveCount(0);
   await page.addInitScript(() => {
-    const original = AudioContext.prototype.createMediaElementSource;
-    AudioContext.prototype.createMediaElementSource = function (element) {
-      (window as Window & { testMusic?: HTMLMediaElement }).testMusic = element;
-      return original.call(this, element);
+    const original = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const view = window as Window & { notesStarted?: number };
+      view.notesStarted = (view.notesStarted ?? 0) + 1;
+      return original.apply(this, args);
     };
   });
   await page.goto("/game");
-  const musicResponse = page.waitForResponse((response) =>
-    response.url().includes("/assets/music.mp3"),
-  );
-  await page.getByRole("button", { name: "Bật âm thanh", exact: true }).click();
-  expect((await musicResponse).ok()).toBeTruthy();
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (window as Window & { testMusic?: HTMLMediaElement }).testMusic
-            ?.currentTime ?? 0,
-      ),
-    )
-    .toBeGreaterThan(0);
-  expect(
-    await page.evaluate(
-      () =>
-        (window as Window & { testMusic?: HTMLMediaElement }).testMusic?.loop,
-    ),
-  ).toBe(true);
-  await expect(
-    page.getByRole("button", { name: "Tắt âm thanh", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Tắt âm thanh", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Bật âm thanh", exact: true }),
-  ).toBeVisible();
+  const started = () =>
+    page.evaluate(
+      () => (window as Window & { notesStarted?: number }).notesStarted ?? 0,
+    );
+  await expect(on).toBeVisible();
+  expect(await started()).toBe(0);
+  await on.click();
+  await expect(off).toBeVisible();
+  await expect.poll(started).toBeGreaterThan(0);
+  await off.click();
+  await expect(on).toBeVisible();
 });

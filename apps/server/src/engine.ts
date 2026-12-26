@@ -146,6 +146,11 @@ export class Engine {
     attempt: 0,
   };
   readonly battle: Battle;
+  /** Lượt ra chiêu và hồi máu từ trang web, gộp lại rồi lưu mỗi 2 giây thay vì mỗi lần bấm. */
+  private fromWeb = new Map<
+    string,
+    { name: string; skill: number; heal: number; visits: number }
+  >();
   onChange = () => {};
 
   constructor(
@@ -383,7 +388,7 @@ export class Engine {
     });
   }
 
-  private commit(fn: () => void) {
+  private commit(fn: () => void, notify = true) {
     const previous = structuredClone(this.state);
     try {
       this.store.transaction(() => {
@@ -395,7 +400,57 @@ export class Engine {
       this.state = previous;
       throw error;
     }
-    this.onChange();
+    if (notify) this.onChange();
+  }
+
+  /** Phiên này là của buổi live TikTok, kể cả khi vừa mở lại game và chưa nối lại. */
+  get isLiveSession() {
+    return (
+      this.connector.mode === "tiktok" || this.state.session.source === "tiktok"
+    );
+  }
+
+  private noteFromWeb(
+    { id, name }: { id: string; name: string },
+    kind: "skill" | "heal" | "visits",
+  ) {
+    const note = this.fromWeb.get(id) ?? { name, skill: 0, heal: 0, visits: 0 };
+    note[kind]++;
+    this.fromWeb.set(id, note);
+  }
+  enterFromWeb(user: { id: string; name: string }) {
+    const entry = this.battle.join(user);
+    if (entry === "new") this.noteFromWeb(user, "visits");
+    return entry;
+  }
+  actFromWeb(user: { id: string; name: string }, command: string) {
+    const result = this.battle.command(user.id, command);
+    if (result === "skill" || result === "heal") this.noteFromWeb(user, result);
+    return result;
+  }
+  private saveFromWeb() {
+    if (!this.fromWeb.size) return;
+    const notes = [...this.fromWeb];
+    this.fromWeb.clear();
+    this.commit(() => {
+      const s = this.state,
+        before = s.progress,
+        board = s.session.participation;
+      for (const [id, { name, skill, heal, visits }] of notes) {
+        const points = skill + heal;
+        s.totals.visits += visits;
+        s.totals.strikes += skill;
+        s.totals.meditate += heal;
+        s.progress += points;
+        if (
+          points &&
+          s.session.source === "mock" &&
+          (Object.hasOwn(board, id) || Object.keys(board).length < 5000)
+        )
+          this.score(board, { id, name }, points);
+      }
+      this.checkMilestones(before, s.progress);
+    }, false);
   }
 
   private ceremony(
@@ -775,6 +830,7 @@ export class Engine {
   }
 
   tick() {
+    this.saveFromWeb();
     const s = this.state,
       now = this.now();
     if (

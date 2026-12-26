@@ -4,6 +4,7 @@ import {
   STEP_1_RULES,
   newSave,
   stats,
+  need,
   toSave,
   type Ev,
 } from "../../../packages/shared/src/combat.ts";
@@ -13,6 +14,7 @@ import {
   type Action,
   type CombatFx,
   type CombatPacket,
+  type FighterStatus,
   type Visitor,
 } from "../../../packages/shared/src/index.ts";
 import { Players, type PlayerSource } from "./players.ts";
@@ -68,6 +70,19 @@ export class Battle {
     for (const save of staying) this.combat.join(save);
   }
 
+  /** Người máy lấp chỗ trống không được lưu. */
+  private sourceOf(id: string) {
+    return id.startsWith("web:")
+      ? "web"
+      : id.startsWith("bot:")
+        ? undefined
+        : this.source;
+  }
+  private saved(id: string) {
+    const source = this.sourceOf(id);
+    return source && this.players.get(source, id);
+  }
+
   has(id: string) {
     return this.combat.field.has(id);
   }
@@ -77,7 +92,7 @@ export class Battle {
     const save =
       here ??
       this.combat.gone.get(user.id) ??
-      this.players.get(this.source, user.id) ??
+      this.saved(user.id) ??
       newSave(user.id, user.name);
     if (!this.combat.join({ ...save, name: user.name })) return "full";
     if (here) return "here";
@@ -94,8 +109,31 @@ export class Battle {
     });
     return "new";
   }
+  leave(id: string) {
+    this.combat.leave(id);
+  }
   command(id: string, command: string) {
     return this.combat.command(id, command);
+  }
+  status(id: string): FighterStatus | null {
+    const f = this.combat.field.get(id),
+      seat = this.seats.get(id);
+    if (!f || !seat) return null;
+    const left = (until: number) => Math.max(0, until - this.combat.now);
+    return {
+      name: f.name,
+      slot: seat.slot,
+      level: f.level,
+      realmName: getRealm(realmOf(f.level)).name,
+      exp: Math.floor(f.exp),
+      need: need(f.level),
+      hp: Math.ceil(Math.max(0, f.hp)),
+      maxHp: stats(f).hp,
+      skillMs: left(f.skillAt + CFG.skillCdMs),
+      healMs: left(f.healAt + CFG.healCdMs),
+      reviveMs: f.hp > 0 ? 0 : left(f.downUntil),
+      riteReady: f.level % 10 === 0 && f.level < 100 && f.exp >= need(f.level),
+    };
   }
   /** Tư thế ngắn trên hình khi tặng quà hoặc gửi lời thề. */
   act(id: string, action: Action) {
@@ -140,9 +178,12 @@ export class Battle {
       if (fighter) list.push(toSave(fighter));
     }
     if (!list.length) return;
-    this.store.transaction(() =>
-      this.players.put(this.source, list, this.now()),
-    );
+    this.store.transaction(() => {
+      for (const save of list) {
+        const source = this.sourceOf(save.id);
+        if (source) this.players.put(source, [save], this.now());
+      }
+    });
     gone.clear();
     dirty.clear();
   }

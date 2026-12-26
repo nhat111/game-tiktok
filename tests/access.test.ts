@@ -27,6 +27,7 @@ async function withPublicApp(
     login: (password: string) => Promise<{ status: number; cookie: string }>;
     socket: (query: string, headers: Record<string, string>) => Promise<any>;
     advance: (ms: number) => void;
+    port: number;
   }) => Promise<void>,
 ) {
   let now = 1_000_000;
@@ -84,6 +85,7 @@ async function withPublicApp(
           });
           ws.on("error", () => resolve("refused"));
         }),
+      port,
       advance: (ms) => {
         now += ms;
       },
@@ -129,7 +131,8 @@ test("without a login only the viewing routes answer; every control route is ref
     const state = await call("/api/state");
     assert.equal(state.status, 200);
     assert.ok(!("mappings" in JSON.parse(state.text)));
-    assert.equal((await call("/")).headers.location, "/game");
+    assert.equal((await call("/")).headers.location, "/choi");
+    assert.notEqual((await call("/choi")).status, 302);
     for (const path of ["/admin", "/index.html", "/gì-đó", "/Game/x"])
       assert.equal(
         (await call(encodeURI(path))).headers.location,
@@ -160,6 +163,8 @@ test("without a login only the viewing routes answer; every control route is ref
       ["POST", "/api/session/new"],
       ["POST", "/api/replay"],
       ["POST", "/api/connector"],
+      ["PUT", "/api/play"],
+      ["DELETE", "/api/play/players/web:abc"],
       ["POST", "/api/state"],
     ])
       assert.equal(
@@ -253,5 +258,76 @@ test("sockets need the right host and origin, and the admin one needs a login", 
       (await call("/api/state", { headers: { host: "evil.example" } })).status,
       403,
     );
+  });
+});
+
+test("a friend joins over the open socket, but no message there reaches an admin action", async () => {
+  await withPublicApp(async ({ call, login, port }) => {
+    const errors: unknown[] = [];
+    const heard = async (messages: string[]) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?role=play`, {
+        headers: { host: HOST, origin: ORIGIN },
+      });
+      const replies: any[] = [];
+      ws.on("message", (data) => {
+        const message = JSON.parse(String(data));
+        if (message.type === "play") replies.push(message.play);
+        else if (message.type === "snapshot")
+          assert.ok(
+            !("mappings" in message.state) && !message.state.play.players,
+          );
+      });
+      ws.on("error", (error) => errors.push(error));
+      await new Promise((ok) => ws.once("open", ok));
+      const closed = new Promise((ok) => ws.once("close", ok));
+      for (const message of messages) ws.send(message);
+      await Promise.race([closed, new Promise((ok) => setTimeout(ok, 150))]);
+      const open = ws.readyState === WebSocket.OPEN;
+      ws.terminate();
+      return { replies, open };
+    };
+    const join = JSON.stringify({ type: "join", name: "Bông" });
+    const { replies } = await heard([
+      join,
+      JSON.stringify({ type: "session/new" }),
+      JSON.stringify({ type: "act", act: "danh", id: "web:khac" }),
+      JSON.stringify({ type: "act", act: "ren" }),
+    ]);
+    assert.equal(replies[0].fighter.name, "Bông");
+    assert.match(replies[0].token, /^[\w-]{43}$/);
+    assert.deepEqual(
+      replies.slice(1).map((r) => r.error),
+      Array(3).fill("Yêu cầu không hợp lệ."),
+    );
+
+    // Gói quá 1 KB chỉ làm đứt kết nối đó, server vẫn chạy.
+    assert.equal((await heard(["x".repeat(5000)])).open, false);
+    assert.equal((await call("/api/health")).status, 200);
+
+    const cookie = (await login(PASSWORD)).cookie.split(";")[0]!;
+    const admin = (method: string, path: string, body?: string) =>
+      call(path, {
+        method,
+        headers: {
+          cookie,
+          origin: ORIGIN,
+          "content-type": "application/json",
+        },
+        body,
+      });
+    const [player] = JSON.parse((await admin("GET", "/api/admin")).text).play
+      .players;
+    assert.equal(player.name, "Bông");
+    assert.equal(
+      (await admin("DELETE", `/api/play/players/${player.id}`)).status,
+      200,
+    );
+    assert.match((await heard([join])).replies[0].error, /mời ra/);
+    assert.equal(
+      (await admin("PUT", "/api/play", '{"open":false}')).status,
+      200,
+    );
+    assert.match((await heard([join])).replies[0].error, /đóng/);
+    assert.equal((await call("/")).headers.location, "/game");
   });
 });

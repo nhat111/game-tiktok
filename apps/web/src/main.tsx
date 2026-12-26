@@ -7,6 +7,7 @@ import "@fontsource/lora/400.css";
 import "@fontsource/lora/500.css";
 import { Admin } from "./admin";
 import { TempleView } from "./TempleView";
+import { Play } from "./Play";
 import { useTemple } from "./useTemple";
 import "./style.css";
 function Game() {
@@ -19,10 +20,14 @@ function Game() {
   );
 }
 function App() {
-  return location.pathname === "/game" || location.pathname === "/overlay" ? (
-    <Game />
-  ) : (
-    <Admin />
-  );
+  switch (location.pathname) {
+    case "/game":
+    case "/overlay":
+      return <Game />;
+    case "/choi":
+      return <Play />;
+    default:
+      return <Admin />;
+  }
 }
 createRoot(document.getElementById("root")!).render(<App />);

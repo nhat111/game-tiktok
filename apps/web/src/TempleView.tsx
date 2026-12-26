@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Sparkles, Heart, Eye, Users, Volume2, VolumeX } from "lucide-react";
+import { Sparkles, Heart, Eye, Users } from "lucide-react";
 import {
   actionLabels,
   nextMilestone,
@@ -8,7 +8,7 @@ import {
 } from "../../../packages/shared/src/index.ts";
 import { TempleClient } from "./api";
 import { mountGame } from "./game";
-import { Soundscape } from "./audio";
+import { SoundButton, useSound } from "./sound";
 import { StreamThanks } from "./Leaderboard";
 import { BattleHud } from "./BattleHud";
 
@@ -24,9 +24,7 @@ export function TempleView({
   overlay?: boolean;
 }) {
   const parent = useRef<HTMLDivElement>(null);
-  const sound = useRef<Soundscape | undefined>(undefined);
-  const [audio, setAudio] = useState(false);
-  const [error, setError] = useState("");
+  const sound = useSound(state, { enabled: !preview, overlay });
   const [clockTick, setClockTick] = useState(() => Date.now());
   const [quietTipIndex, setQuietTipIndex] = useState(0);
   const [prayerSpotlightUntil, setPrayerSpotlightUntil] = useState(0);
@@ -45,25 +43,6 @@ export function TempleView({
     const game = mountGame(parent.current!, client);
     return () => game.destroy(true);
   }, [client]);
-
-  useEffect(() => {
-    if (preview) return;
-    sound.current = new Soundscape();
-    if (overlay && new URLSearchParams(location.search).get("audio") === "1") {
-      void sound.current
-        .enable()
-        .then(() => setAudio(sound.current?.active ?? false))
-        .catch(() => {});
-    }
-    return () => {
-      void sound.current?.destroy();
-      sound.current = undefined;
-    };
-  }, [preview, overlay]);
-
-  useEffect(() => {
-    if (state) sound.current?.update(state);
-  }, [state, audio]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClockTick(Date.now()), 250);
@@ -328,33 +307,59 @@ export function TempleView({
           )}
         </section>
       </div>
-      {!preview && !overlay && (
-        <div className="viewer-audio-control">
-          <button
-            aria-label={audio ? "Tắt âm thanh" : "Bật âm thanh"}
-            onClick={async () => {
-              if (audio) {
-                await sound.current?.destroy();
-                sound.current = new Soundscape();
-                setAudio(false);
-              } else {
-                try {
-                  await sound.current?.enable();
-                  setAudio(sound.current?.active ?? false);
-                } catch {
-                  setError("Trình duyệt chưa cho phép âm thanh. Thử bấm lại.");
-                }
-              }
-            }}
-          >
-            {audio ? <Volume2 /> : <VolumeX />}
-          </button>
-        </div>
+      {state && !state.visitors.length && (
+        <EmptyField
+          open={!!state.play?.open}
+          live={state.connector.mode === "tiktok"}
+          preview={preview}
+          overlay={overlay}
+        />
       )}
-      {error && (
+      {!preview && !overlay && !!state?.visitors.length && state.play?.open && (
+        <a className="join-link" href="/choi">
+          Vào chơi
+        </a>
+      )}
+      {!preview && !overlay && <SoundButton {...sound} />}
+      {sound.error && (
         <p className="scene-notice" role="alert">
-          {error}
+          {sound.error}
         </p>
+      )}
+    </div>
+  );
+}
+
+/** Sân trống thì nói rõ làm gì để bắt đầu, thay cho cảnh lò luyện đan đứng yên. */
+function EmptyField({
+  open,
+  live,
+  preview,
+  overlay,
+}: {
+  open: boolean;
+  live: boolean;
+  preview: boolean;
+  overlay: boolean;
+}) {
+  return (
+    <div className="empty-field" role="status">
+      <strong>Sân đang trống</strong>
+      {live || overlay ? (
+        <p>
+          Bình luận bất kỳ để vào sân, rồi gõ <b>đánh</b> để ra chiêu.
+        </p>
+      ) : preview ? (
+        <p>
+          Bấm <b>Chạy mô phỏng</b> để gọi người giả vào đánh quái.
+        </p>
+      ) : open ? (
+        <>
+          <p>Nhập tên là vào đánh quái được, rủ bạn bè vào cùng.</p>
+          <a href="/choi">Vào chơi</a>
+        </>
+      ) : (
+        <p>Trang chơi chung đang đóng, chờ chủ game mở lại.</p>
       )}
     </div>
   );

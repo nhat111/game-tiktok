@@ -236,7 +236,7 @@ test("Windows voice selection persists and the common endpoint plays MP3", async
     }),
   );
   // A local, valid MP3 tests browser decoding without contacting the speech service.
-  const mp3 = readFileSync("apps/web/public/assets/music.mp3");
+  const mp3 = readFileSync("docs/qa/edge-narration-sample.mp3");
   await page.route("**/api/narration/*/audio", (route) =>
     route.fulfill({ contentType: "audio/mpeg", body: mp3 }),
   );
@@ -289,7 +289,7 @@ test("slow synthesis leaves a full playback window and disable still stops voice
   temple,
 }) => {
   await page.clock.install({ time: new Date(fixedTime) });
-  const mp3 = readFileSync("apps/web/public/assets/music.mp3");
+  const mp3 = readFileSync("docs/qa/edge-narration-sample.mp3");
   let release!: () => void;
   let requested = false;
   const gate = new Promise<void>((resolve) => {

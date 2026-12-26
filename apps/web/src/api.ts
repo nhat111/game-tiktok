@@ -1,5 +1,6 @@
 import type {
   CombatPacket,
+  PlayUpdate,
   Snapshot,
   SocketMessage,
 } from "../../../packages/shared/src/index.ts";
@@ -26,6 +27,9 @@ export class TempleClient {
   state?: Snapshot;
   connected = false;
   private listeners = new Set<() => void>();
+  /** Ghế của người đang cầm máy ở trang chơi chung, để vẽ dấu chỉ trên đầu. */
+  mySlot?: number;
+  onPlay?: (update: PlayUpdate) => void;
   private combatListeners = new Set<(packet: CombatPacket) => void>();
   private socket?: WebSocket;
   private retry?: ReturnType<typeof setTimeout>;
@@ -42,7 +46,7 @@ export class TempleClient {
     },
     4 * 60 * 1000,
   );
-  constructor(private admin = false) {
+  constructor(private role?: "admin" | "play") {
     this.connect();
   }
   subscribe = (listener: () => void) => {
@@ -63,7 +67,7 @@ export class TempleClient {
   }
   private connect() {
     this.socket = new WebSocket(
-      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws${this.admin ? "?role=admin" : ""}`,
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws${this.role ? `?role=${this.role}` : ""}`,
     );
     this.socket.onmessage = (event) => {
       const message = JSON.parse(event.data) as SocketMessage;
@@ -74,12 +78,13 @@ export class TempleClient {
         this.notify();
       } else if (message.type === "combat")
         for (const listener of this.combatListeners) listener(message.combat);
+      else this.onPlay?.(message.play);
     };
     this.socket.onclose = () => {
       this.connected = false;
       this.notify();
       // WebSocket không báo lý do bị từ chối, nên hỏi API xem có cần đăng nhập lại không.
-      if (this.admin && !this.closed)
+      if (this.role === "admin" && !this.closed)
         void api("admin", undefined, "GET").catch(() => {});
       if (!this.closed)
         this.retry = setTimeout(
@@ -88,6 +93,16 @@ export class TempleClient {
         );
     };
     this.socket.onerror = () => this.socket?.close();
+  }
+  /** Gửi lệnh của trang chơi chung. Mất kết nối thì bỏ, không gửi bù. */
+  sendPlay(
+    message:
+      | { type: "join"; name: string; token?: string }
+      | { type: "act"; act: "danh" | "tu" | "dokiep" },
+  ) {
+    if (this.socket?.readyState !== WebSocket.OPEN) return false;
+    this.socket.send(JSON.stringify(message));
+    return true;
   }
   destroy() {
     this.closed = true;

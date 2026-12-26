@@ -20,6 +20,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  UserMinus,
   Users,
   Volume2,
   Wifi,
@@ -134,7 +135,7 @@ const resultLabels: Record<string, string> = {
 };
 
 export function Admin() {
-  const { client, state: raw, connected } = useTemple(true);
+  const { client, state: raw, connected } = useTemple("admin");
   const state = raw as AdminSnapshot | undefined;
 
   const [tab, setTab] = useState<Tab>("control");
@@ -448,6 +449,16 @@ export function Admin() {
             </span>
           </div>
           <div className="topbar-actions">
+            {state?.play?.open && (
+              <a
+                className="button primary"
+                href="/choi"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Vào chơi <ArrowUpRight size={15} />
+              </a>
+            )}
             <a
               className="button secondary"
               href="/game"
@@ -768,6 +779,83 @@ export function Admin() {
                         : "Tự vào sân và gõ lệnh như người xem."}
                     </span>
                   </div>
+                </section>
+                <section className="panel public-play">
+                  <div className="panel-heading">
+                    <h2>Trang chơi chung</h2>
+                    <span className="tag">
+                      {state?.play?.open ? "Đang mở" : "Đang đóng"}
+                    </span>
+                  </div>
+                  <p className="description">
+                    Ai có link <b>{location.host}/choi</b> thì nhập tên là vào
+                    đánh cùng, không cần mật khẩu.
+                    {state?.connector.mode === "tiktok" &&
+                      " Tự đóng khi đang nối TikTok."}
+                  </p>
+                  <div className="demo-control">
+                    <button
+                      className={`button ${state?.play?.open ? "secondary" : "primary"}`}
+                      disabled={
+                        !connected || busy || state?.connector.mode === "tiktok"
+                      }
+                      onClick={() =>
+                        void run(
+                          () =>
+                            api("play", { open: !state?.play?.open }, "PUT"),
+                          state?.play?.open
+                            ? "Đã đóng, mọi người chơi web đã rời sân."
+                            : "Đã mở trang chơi chung.",
+                        )
+                      }
+                    >
+                      {state?.play?.open
+                        ? "Đóng trang chơi chung"
+                        : "Mở trang chơi chung"}
+                    </button>
+                    <button
+                      className="button secondary"
+                      onClick={() =>
+                        void run(
+                          () =>
+                            navigator.clipboard.writeText(
+                              `${location.origin}/choi`,
+                            ),
+                          "Đã sao chép link chơi chung.",
+                        )
+                      }
+                    >
+                      <Copy size={16} /> Sao chép link
+                    </button>
+                  </div>
+                  {!!state?.play?.players?.length && (
+                    <ul>
+                      {state.play.players.map((player) => (
+                        <li key={player.id}>
+                          <span>
+                            {player.name} · cấp {player.level}
+                          </span>
+                          <button
+                            className="button secondary"
+                            disabled={!connected || busy}
+                            onClick={() =>
+                              void run(
+                                () =>
+                                  api(
+                                    `play/players/${encodeURIComponent(player.id)}`,
+                                    undefined,
+                                    "DELETE",
+                                  ),
+                                `Đã mời ${player.name} ra. Mạng đó chờ 5 phút mới vào lại được.`,
+                              )
+                            }
+                          >
+                            <UserMinus size={16} /> Mời ra
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </section>
                 <section
                   className="community-strip"

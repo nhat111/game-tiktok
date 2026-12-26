@@ -742,10 +742,15 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
         ? (state?.serverTime ?? Date.now()) + 6000
         : Date.now() + this.serverOffset;
 
-      this.battle.update(visualTime, capture || this.reducedMotion);
-      // Quái đứng ngay chỗ lò luyện đan, nên lò và kiếm quanh lò ẩn khi có người trên sân.
-      this.cauldron.setVisible(!this.battle.active);
-      if (this.battle.active) this.swordFormation?.hide();
+      this.battle.update(
+        visualTime,
+        capture || this.reducedMotion,
+        client.mySlot,
+      );
+      // Giữa sân là chỗ của quái, hoặc của dòng hướng dẫn khi sân trống. Lò và kiếm chỉ còn trong ảnh chụp mẫu.
+      const showCauldron = capture && !this.battle.active;
+      this.cauldron.setVisible(showCauldron);
+      if (!showCauldron) this.swordFormation?.hide();
       else this.swordFormation?.update(visualTime, delta, capture);
       this.craneManager?.update(visualTime, delta, capture);
 
