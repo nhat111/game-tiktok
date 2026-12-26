@@ -12,6 +12,8 @@ export async function api<T = unknown>(
     headers: { "content-type": "application/json" },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+  // Chỉ có ở bản mở trên mạng: phiên đăng nhập hết hạn hoặc server vừa khởi động lại.
+  if (response.status === 401) location.assign("/login");
   const value = await response.json();
   if (!response.ok)
     throw new Error(
@@ -27,6 +29,17 @@ export class TempleClient {
   private retry?: ReturnType<typeof setTimeout>;
   private closed = false;
   private attempt = 0;
+  // Host miễn phí cho web ngủ sau 15 phút nếu máy xem không gửi gì lên.
+  private keepAlive = setInterval(
+    () => {
+      if (
+        document.visibilityState === "visible" &&
+        this.socket?.readyState === WebSocket.OPEN
+      )
+        this.socket.send("ping");
+    },
+    4 * 60 * 1000,
+  );
   constructor(private admin = false) {
     this.connect();
   }
@@ -55,6 +68,9 @@ export class TempleClient {
     this.socket.onclose = () => {
       this.connected = false;
       this.notify();
+      // WebSocket không báo lý do bị từ chối, nên hỏi API xem có cần đăng nhập lại không.
+      if (this.admin && !this.closed)
+        void api("admin", undefined, "GET").catch(() => {});
       if (!this.closed)
         this.retry = setTimeout(
           () => this.connect(),
@@ -66,6 +82,7 @@ export class TempleClient {
   destroy() {
     this.closed = true;
     clearTimeout(this.retry);
+    clearInterval(this.keepAlive);
     this.socket?.close();
     this.listeners.clear();
   }

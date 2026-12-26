@@ -1,0 +1,18 @@
+# Bản chơi thử trên Render, gói free. Hướng dẫn: mục "Mở thử trên điện thoại" trong README.
+services:
+  - type: web
+    name: game-tiktok
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --ignore-scripts --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: TUTIEN_PUBLIC
+        value: "1"
+      # Render hỏi giá trị này lúc tạo. Không ghi mật khẩu vào repo.
+      - key: ADMIN_PASSWORD
+        sync: false
