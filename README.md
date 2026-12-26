@@ -27,6 +27,25 @@ Repo này lấy **Tu Tiên Online LIVE** làm bản gốc rồi phát triển ti
 
 Cổng 3001 đang bận thì chạy `$env:PORT=3002; npm.cmd run dev` rồi đổi số cổng trong địa chỉ. Dữ liệu nằm ở `data/tutien.sqlite`; muốn chơi lại từ đầu thì dừng game rồi xoá thư mục `data`.
 
+## Mở thử trên điện thoại bằng Render
+
+Bản này để xem thử trên điện thoại, chỉ chạy mô phỏng. Lúc live thật thì chạy trên PC như trên. Làm được hết trên trình duyệt điện thoại, và Render ghi gói free không cần thẻ. Nếu trang đòi thẻ thì dừng lại, đừng nhập.
+
+1. Vào https://dashboard.render.com, đăng ký hoặc đăng nhập bằng GitHub.
+2. Bấm **New** rồi **Blueprint**. Cho Render quyền đọc repo `game-tiktok`, rồi bấm **Connect** cạnh tên repo.
+3. Chọn nhánh `main`. Ở ô **ADMIN_PASSWORD**, tự đặt mật khẩu từ 12 ký tự, đừng dùng lại mật khẩu ở nơi khác.
+4. Kiểm tra gói là **Free** rồi bấm **Deploy Blueprint**, chờ tới khi trạng thái là **Live**.
+5. Mở địa chỉ `https://….onrender.com` mà Render cho. Trang đó là game, ai có link cũng xem được. Thêm `/admin` vào cuối để vào trang điều khiển, nhập mật khẩu rồi bấm **Chạy mô phỏng**.
+
+Chưa thấy ô mật khẩu, hoặc muốn đổi: mở service `game-tiktok` trong Render, vào **Environment**, thêm hoặc sửa `ADMIN_PASSWORD`, lưu và deploy lại. Thiếu mật khẩu thì server không khởi động.
+
+Nên biết trước:
+
+- Không ai mở trong 15 phút thì web ngủ, lần mở sau chờ khoảng một phút.
+- Mỗi lần ngủ, khởi động lại hay deploy là **mất hết dữ liệu người chơi** và phải đăng nhập lại.
+- Mỗi lần nhánh `main` có code mới, Render tự deploy lại.
+- Kết nối TikTok bị tắt ở bản này. Nhập sai mật khẩu 10 lần thì khoá đăng nhập một phút.
+
 ## Nguồn và giấy phép
 
 - Bản gốc: https://github.com/mashupsolution/tu-tien-online của **mashupsolution**, commit `5da3114`. Lịch sử commit gốc được giữ nguyên trong repo này.

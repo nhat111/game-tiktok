@@ -12,11 +12,14 @@ import {
 import { Store } from "./store.ts";
 import { Engine } from "./engine.ts";
 import { Narrator } from "./narrator.ts";
+import { AccessGuard, type PublicAccess } from "./access.ts";
 import {
   MockConnector,
   TikTokConnector,
   type LiveConnector,
 } from "./connectors.ts";
+
+const MAX_PUBLIC_VIEWERS = 100;
 
 export function createTempleApp(
   dbPath = process.env.TUTIEN_DB ??
@@ -25,15 +28,22 @@ export function createTempleApp(
   now: () => number = Date.now,
   rng: () => number = Math.random,
   narrator: Narrator = new Narrator(),
+  access?: PublicAccess,
 ) {
   const store = new Store(dbPath),
     engine = new Engine(store, now, rng),
     app = express(),
     server = createServer(app);
+  const guard = access && new AccessGuard(access, now);
   app.disable("x-powered-by");
+  if (guard) app.use(guard.router());
   app.use(express.json({ limit: "32kb" }));
   // A loopback service still rejects cross-origin browser mutations and DNS rebinding.
   app.use((req, res, next) => {
+    if (guard) {
+      next();
+      return;
+    }
     const hostname = req.hostname;
     if (!["127.0.0.1", "localhost", "[::1]", "::1"].includes(hostname)) {
       res.status(403).json({ error: "Chỉ hỗ trợ máy cục bộ." });
@@ -53,17 +63,19 @@ export function createTempleApp(
   server.on("upgrade", (req, socket, head) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const host = (req.headers.host ?? "").split(":")[0];
-    if (
-      url.pathname !== "/ws" ||
-      !["localhost", "127.0.0.1"].includes(host) ||
-      (req.headers.origin &&
-        req.headers.origin !== `http://${req.headers.host}`)
-    ) {
+    const admin = url.searchParams.get("role") === "admin";
+    const allowed = guard
+      ? guard.upgradeAllowed(req, admin) &&
+        (admin || wss.clients.size < MAX_PUBLIC_VIEWERS)
+      : ["localhost", "127.0.0.1"].includes(host) &&
+        (!req.headers.origin ||
+          req.headers.origin === `http://${req.headers.host}`);
+    if (url.pathname !== "/ws" || !allowed) {
       socket.destroy();
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
-      if (url.searchParams.get("role") === "admin") adminClients.add(ws);
+      if (admin) adminClients.add(ws);
       wss.emit("connection", ws, req);
     });
   });
@@ -174,8 +186,14 @@ export function createTempleApp(
     username: tiktokUsername(),
     hasSignKey: !!store.getConfig("tiktok.signApiKey"),
   });
+  const tiktokOff =
+    "Bản mở trên mạng chỉ chạy mô phỏng. Muốn nối TikTok thì chạy game trên PC.";
   app.get("/api/tiktok", (_req, res) => res.json(tiktokConfig()));
   app.put("/api/tiktok", (req, res) => {
+    if (guard) {
+      res.status(403).json({ error: tiktokOff });
+      return;
+    }
     const input = tiktokConfigInputSchema.parse(req.body);
     store.setConfig("tiktok.username", input.username);
     if (input.signApiKey !== undefined)
@@ -225,6 +243,10 @@ export function createTempleApp(
       const { mode } = z
         .object({ mode: z.enum(["mock", "tiktok"]) })
         .parse(req.body);
+      if (guard && mode === "tiktok") {
+        res.status(403).json({ error: tiktokOff });
+        return;
+      }
       if (switching) {
         res.status(409).json({ error: "Đang chuyển kết nối. Vui lòng chờ." });
         return;
