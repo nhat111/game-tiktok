@@ -537,6 +537,7 @@ export class SwordFormationManager {
 
     // 1. Update Bagua Dais array
     if (this.baguaImage) {
+      this.baguaImage.setVisible(true);
       if (capture) {
         this.baguaImage.setRotation(5000 * 0.0003);
         this.baguaImage.setAlpha(0.68);
@@ -784,6 +785,13 @@ export class SwordFormationManager {
   /**
    * Cleans up all created sprites and graphics.
    */
+  /** Ẩn cả trận kiếm; lần update sau sẽ hiện lại. */
+  public hide(): void {
+    for (const s of this.swords) s.sprite.setVisible(false);
+    for (const t of this.trails) t.sprite.setVisible(false);
+    this.baguaImage?.setVisible(false);
+  }
+
   public destroy(): void {
     if (this.baguaImage) {
       this.baguaImage.destroy();

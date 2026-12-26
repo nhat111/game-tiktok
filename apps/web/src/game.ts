@@ -5,7 +5,8 @@ import {
   type Visitor,
 } from "../../../packages/shared/src/index.ts";
 import type { TempleClient } from "./api";
-import { discipleSeat } from "./discipleLayout";
+import { battleSeat, ROOMY_SLOTS } from "./discipleLayout";
+import { BattleLayer } from "./battleLayer";
 import { CraneManager, generateCraneTextures } from "./cranes";
 import { SwordFormationManager, generateSwordTextures } from "./swords";
 
@@ -51,8 +52,8 @@ interface VisitorArt {
   shadow: Phaser.GameObjects.Ellipse;
   label: Phaser.GameObjects.Text;
   enteredAt: number;
-  seat: ReturnType<typeof discipleSeat>;
-  name: string;
+  seat: ReturnType<typeof battleSeat>;
+  nameplate: string;
   telemetry: DiscipleStats;
 }
 
@@ -118,6 +119,13 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
     private activeCultivatorKey = "cultivator";
     private craneManager!: CraneManager;
     private swordFormation!: SwordFormationManager;
+    private roomy = true;
+    private slots = new Map<number, string>();
+    private battle = new BattleLayer((slot) => {
+      const id = this.slots.get(slot);
+      return id === undefined ? undefined : this.visitors.get(id)?.seat;
+    });
+    private unsubscribeCombat?: () => void;
 
     constructor() {
       super("linh-son");
@@ -131,6 +139,8 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
         frameWidth: 512,
         frameHeight: 512,
       });
+
+      BattleLayer.preload(this);
 
       // Safe fallbacks to keep runtime rock-solid in all pipeline phases
       this.load.image("hall-fallback", "/assets/temple-hall.webp");
@@ -231,9 +241,14 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
         });
       }
 
+      this.battle.create(this);
       this.unsubscribe = client.subscribe(() => this.sync());
+      this.unsubscribeCombat = client.subscribeCombat((packet) =>
+        this.battle.receive(packet),
+      );
       this.events.once("shutdown", () => {
         this.unsubscribe?.();
+        this.unsubscribeCombat?.();
         this.craneManager?.destroy();
         this.swordFormation?.destroy();
       });
@@ -377,6 +392,7 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
     private sync() {
       if (!client.connected) {
         this.reconcile = true;
+        this.battle.clear();
         return;
       }
       if (!this.ready || !client.state) return;
@@ -388,6 +404,8 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
         this.reconcile;
       this.reconcile = false;
       const ids = new Set(state.visitors.map((v) => v.id));
+      this.roomy = state.visitors.every((v) => v.slot < ROOMY_SLOTS);
+      this.slots = new Map(state.visitors.map((v) => [v.slot, v.id]));
 
       for (const [id, art] of this.visitors) {
         if (!ids.has(id)) {
@@ -407,7 +425,7 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
                 ).color
               : 0x0c2426;
 
-          const seat = discipleSeat(v.slot);
+          const seat = battleSeat(v.slot, this.roomy);
           const telemetry: DiscipleStats = {
             id: v.id,
             name: v.name,
@@ -429,7 +447,7 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
                 ? -Infinity
                 : this.time.now,
             seat,
-            name: "",
+            nameplate: "",
             telemetry,
             sprite: this.add
               .image(0, 0, this.activeCultivatorKey, (v.variant % 2) * 4 + 1)
@@ -455,17 +473,16 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
         }
         const art = this.visitors.get(v.id)!;
         if (bootstrap) art.enteredAt = -Infinity;
-        art.seat = discipleSeat(v.slot);
-        if (
-          art.name !== v.name ||
-          art.telemetry.labelWidth > art.seat.labelWidth
-        ) {
-          art.name = v.name;
+        art.seat = battleSeat(v.slot, this.roomy);
+        const nameplate = `${v.name}|${v.level}|${art.seat.labelWidth}`;
+        if (art.nameplate !== nameplate) {
+          art.nameplate = nameplate;
+          art.label.setFontSize(this.roomy ? 27 : 18);
           const chars = Array.from(v.name);
-          art.label.setText(v.name);
+          art.label.setText(`${v.name} · ${v.level}`);
           while (art.label.width > art.seat.labelWidth && chars.length > 1) {
             chars.pop();
-            art.label.setText(chars.join("").trimEnd() + "…");
+            art.label.setText(`${chars.join("").trimEnd()}… · ${v.level}`);
           }
         }
         art.shadow.setFillStyle(
@@ -524,7 +541,7 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
       if (c.userId) {
         const v = visitors.find((item) => item.id === c.userId);
         if (v) {
-          const seat = discipleSeat(v.slot);
+          const seat = battleSeat(v.slot, this.roomy);
           const art = this.visitors.get(v.id);
           targetX = art?.sprite.x || seat.x;
           targetY = art?.sprite.y || seat.y;
@@ -704,6 +721,9 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
     }
 
     private pose(v: Visitor, now: number): number {
+      if (this.battle.isDown(v.slot)) return 1;
+      const fighting = this.battle.poseOf(v.slot);
+      if (fighting !== undefined) return fighting;
       const age = now - v.actionAt;
       if (v.action && age >= 0 && age < 4200) {
         if (v.action === "tribulation" || v.action === "sword") return 2;
@@ -722,7 +742,11 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
         ? (state?.serverTime ?? Date.now()) + 6000
         : Date.now() + this.serverOffset;
 
-      this.swordFormation?.update(visualTime, delta, capture);
+      this.battle.update(visualTime, capture || this.reducedMotion);
+      // Quái đứng ngay chỗ lò luyện đan, nên lò và kiếm quanh lò ẩn khi có người trên sân.
+      this.cauldron.setVisible(!this.battle.active);
+      if (this.battle.active) this.swordFormation?.hide();
+      else this.swordFormation?.update(visualTime, delta, capture);
       this.craneManager?.update(visualTime, delta, capture);
 
       if (state) {
@@ -812,7 +836,8 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
           const settle = settling
             ? Math.sin(((age - 650) / 450) * Math.PI) * 3
             : 0;
-          const alpha = Math.min(entry, exit);
+          const alpha =
+            Math.min(entry, exit) * (this.battle.isDown(v.slot) ? 0.35 : 1);
 
           art.sprite
             .setFrame(frame)
@@ -826,8 +851,8 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
             .setAlpha((active ? 0.65 : 0.3) * alpha)
             .setDepth(py - 1);
           art.label
-            .setPosition(px, py + 3)
-            .setAlpha(alpha)
+            .setPosition(px, py + (this.roomy ? 14 : 10))
+            .setAlpha(Math.min(entry, exit))
             .setVisible(true)
             .setDepth(2600);
           const color = active ? "#fef08a" : "#ecfdf5";
@@ -846,7 +871,7 @@ export function mountGame(parent: HTMLElement, client: TempleClient) {
           telemetry.y = py;
           telemetry.frame = frame;
           telemetry.labelX = px - art.label.width / 2;
-          telemetry.labelY = py + 3;
+          telemetry.labelY = py + (this.roomy ? 14 : 10);
           telemetry.labelWidth = art.label.width;
           telemetry.labelHeight = art.label.height;
           // Opaque seated sprite extents from the approved atlas (not transparent frame margins).

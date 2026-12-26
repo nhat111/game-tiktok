@@ -6,8 +6,6 @@ import { normalizeTikTok } from "../apps/server/src/connectors.ts";
 import {
   defaultSettings,
   liveEventSchema,
-  REALMS,
-  getRealm,
   type LiveEvent,
   type AdminSnapshot,
 } from "../packages/shared/src/index.ts";
@@ -65,35 +63,47 @@ function gift(
 }
 
 test("free commands, gift guidance, empty vow and per-viewer cooldown boundaries", () => {
-  const { store, engine, advance } = fixture();
+  const { store, engine } = fixture();
+  const wait = (ms: number) => {
+    for (let t = 0; t < ms; t += 200) engine.advance();
+  };
   try {
     assert.equal(engine.ingest(comment("0", "!daotam")).result, "empty-prayer");
-    assert.equal(engine.ingest(comment("1", "!TU")).result, "meditate");
-    assert.equal(engine.ingest(comment("2", "!dan")).result, "cooldown");
+    assert.equal(engine.ingest(comment("1", "!TU")).result, "heal");
+    assert.equal(engine.ingest(comment("2", "hồi")).result, "cooldown");
     assert.equal(
       engine.ingest(comment("3", "!dan", "other-cultivator")).result,
-      "elixir",
+      "heal",
     );
-    advance(9999);
+    assert.equal(engine.ingest(comment("4", "đánh")).result, "no-target");
+    wait(1200);
+    assert.equal(engine.ingest(comment("5", "Đánh!")).result, "skill");
+    assert.equal(engine.ingest(comment("6", "danh")).result, "cooldown");
     assert.equal(
-      engine.ingest(comment("4", "!phapbao")).result,
+      engine.ingest(comment("7", "!phapbao")).result,
       "gift-required",
     );
     assert.equal(
-      engine.ingest(comment("5", "!linhdan")).result,
+      engine.ingest(comment("8", "!linhdan")).result,
       "gift-required",
     );
-    advance(1);
-    assert.equal(engine.ingest(comment("6", "!dan")).result, "elixir");
-    assert.equal(engine.snapshot().progress, 3);
-    assert.equal(engine.snapshot().totals.meditate, 1);
-    assert.equal(engine.snapshot().totals.elixir, 2);
+    assert.equal(
+      engine.ingest(comment("9", "đánh đi anh em")).result,
+      "ignored",
+    );
+    assert.equal(engine.ingest(comment("10", "giáp")).result, "not-yet");
+    assert.equal(engine.ingest(comment("11", "độ kiếp")).result, "not-ready");
+    wait(20_000);
+    assert.equal(engine.ingest(comment("12", "tu")).result, "heal");
+    assert.equal(engine.snapshot().progress, 4);
+    assert.equal(engine.snapshot().totals.meditate, 3);
+    assert.equal(engine.snapshot().totals.strikes, 1);
   } finally {
     store.close();
   }
 });
 
-test("vow queue moderation: private until approved, gives +5 tuVi on approval", () => {
+test("vow queue moderation: private until approved", () => {
   const { store, engine } = fixture();
   try {
     engine.ingest(comment("v1", "!daotam Cầu ngộ đạo kim đan"));
@@ -105,103 +115,9 @@ test("vow queue moderation: private until approved, gives +5 tuVi on approval", 
     assert.equal(engine.snapshot().prayers[0].text, "Cầu ngộ đạo kim đan");
     assert.equal(engine.moderate(prayerId, "approved"), false);
 
-    // Approval grants +5 tuVi to the cultivator
-    const c = engine.snapshot().realms.find((r) => r.userId === "cultivator-1");
-    assert.ok(c);
-    assert.equal(c.tuVi, 5);
-
     engine.ingest(comment("v2", "!daotam Tà đạo tâm ma", "other"));
     engine.moderate(2, "rejected");
     assert.equal(engine.snapshot().prayers.length, 1);
-  } finally {
-    store.close();
-  }
-});
-
-test("deterministic tribulation breakthrough via injected rng", () => {
-  let nextRandom = 0.5;
-  const { store, engine } = fixture(() => nextRandom);
-  try {
-    // Phàm Nhân (tier 0) needs 10 tuVi for Luyện Khí (tier 1)
-    assert.equal(
-      engine.ingest(comment("t0", "!dokiep")).result,
-      "insufficient-tuvi",
-    );
-
-    // Gain 10 tuVi via two meditate commands (cooldown bypassed by changing user or settings)
-    engine.updateSettings({ ...defaultSettings, cooldownSeconds: 0 });
-    engine.ingest(comment("t1", "!tu"));
-    engine.ingest(comment("t2", "!tu"));
-    assert.equal(engine.snapshot().realms[0].tuVi, 10);
-    assert.equal(engine.snapshot().realms[0].bottlenecked, true);
-
-    // Tribulation attempt 1: force failure (nextRandom >= chance)
-    // Luyện Khí baseChance = 0.95. If nextRandom = 0.99 => fail
-    nextRandom = 0.99;
-    const failResult = engine.ingest(comment("t3", "!dokiep"));
-    assert.equal(failResult.result, "tribulation-fail");
-    assert.equal(engine.snapshot().realms[0].realmIndex, 0); // Not demoted
-    assert.equal(
-      engine.snapshot().ceremonies.at(-1)?.action,
-      "tribulation-fail",
-    );
-
-    // Tribulation attempt 2: force success (nextRandom < chance)
-    // chance was 0.95 + 0.20 pity = 1.0 (clamped). Any roll passes.
-    nextRandom = 0.1;
-    const successResult = engine.ingest(comment("t4", "!dokiep"));
-    assert.equal(successResult.result, "tribulation-success");
-    assert.equal(engine.snapshot().realms[0].realmIndex, 1);
-    assert.equal(engine.snapshot().realms[0].realmName, "Luyện Khí");
-    assert.equal(engine.snapshot().totals.breakthroughs, 1);
-    assert.equal(engine.snapshot().visitors[0].realmIndex, 1);
-    assert.equal(engine.snapshot().visitors[0].realmName, "Luyện Khí");
-  } finally {
-    store.close();
-  }
-});
-
-test("Kim Đan+ breakthrough emits Tiên Âm announcement and Tier 9 caps at max-realm", () => {
-  const { store, engine } = fixture(() => 0.01);
-  try {
-    engine.updateSettings({ ...defaultSettings, cooldownSeconds: 0 });
-    // Use high tier gift to quickly raise tuVi to Trúc Cơ (tier 2, 35 tuVi) -> Kim Đan (tier 3, 80 tuVi)
-    engine.ingest(
-      gift(
-        "g_huge",
-        3,
-        true,
-        "s1",
-        "mock-phi-kiem",
-        "Phi Kiếm",
-        "cultivator-kd",
-      ),
-    );
-    // mock-phi-kiem intensity=3, points=50. tuVi += 50 * 3 * 3 = 450.
-    // Instant Hộ Pháp breakthrough while tuVi >= next.minTuVi advances all realms!
-    const cult = engine
-      .snapshot()
-      .realms.find((r) => r.userId === "cultivator-kd");
-    assert.ok(cult);
-    assert.ok(cult.realmIndex >= 3); // At least Kim Đan or higher!
-
-    // Announcements should have recorded breakthrough
-    const breakthroughs = engine
-      .snapshot()
-      .announcements.filter((a) => a.kind === "breakthrough");
-    assert.ok(breakthroughs.length >= 1);
-    assert.match(breakthroughs[0].text, /vượt qua thiên kiếp/);
-
-    // If a cultivator reaches Tier 9 (Chân Tiên), dokiep returns max-realm
-    const state = store.load<any>();
-    state.cultivators["cultivator-kd"].realmIndex = 9;
-    state.cultivators["cultivator-kd"].tuVi = 9999;
-    store.save(state);
-    const reloaded = new Engine(store, () => 100000);
-    assert.equal(
-      reloaded.ingest(comment("max", "!dokiep", "cultivator-kd")).result,
-      "max-realm",
-    );
   } finally {
     store.close();
   }
@@ -247,7 +163,7 @@ test("milestones coalesce bursts and never repeat already reached progress", () 
   }
 });
 
-test("40-visitor and ceremony bounds hold under bursts; expired guests leave", () => {
+test("40-visitor and ceremony bounds hold under bursts; silent guests leave after 8 minutes", () => {
   const { store, engine, advance } = fixture();
   try {
     for (let n = 0; n < 100; n++)
@@ -256,7 +172,16 @@ test("40-visitor and ceremony bounds hold under bursts; expired guests leave", (
     assert.equal(state.visitors.length, 40);
     assert.equal(new Set(state.visitors.map((v) => v.slot)).size, 40);
     assert.ok(state.ceremonies.length <= 16);
-    advance(120001);
+    assert.equal(
+      engine.ingest(comment("late", "vào với", "late")).result,
+      "ignored",
+    );
+    assert.equal(
+      engine.ingest(comment("late2", "đánh", "late")).result,
+      "field-full",
+    );
+    for (let t = 0; t <= 8 * 60_000 + 400; t += 200) engine.advance();
+    advance(8 * 60_000);
     assert.equal(engine.snapshot().visitors.length, 0);
     assert.equal(engine.snapshot().ceremonies.length, 0);
   } finally {
@@ -393,4 +318,51 @@ test("installed v2.5 SDK protobuf shapes use user.id, common.msgId and gift.type
   assert.ok(final && final.type === "gift");
   assert.equal(final.count, 3);
   assert.equal(final.final, true);
+});
+
+test("gift combos decoded by the installed TikTok library count once", async () => {
+  const sdk = (await import("tiktok-live-connector")) as any;
+  const empty = new Uint8Array();
+  const { store, engine } = fixture();
+  try {
+    engine.setConnector({
+      mode: "tiktok",
+      state: "connected",
+      detail: "",
+      attempt: 0,
+    });
+    // Gói đi qua đúng bộ mã hoá và giải mã của thư viện, như lúc nhận từ TikTok.
+    const packet = (n: number, end: number, groupId: string) => {
+      const raw = {
+        ...sdk.WebcastGiftMessage.decode(empty),
+        common: {
+          ...sdk.CommonMessageData.decode(empty),
+          msgId: `${groupId}${n}${end}`,
+        },
+        user: { ...sdk.User.decode(empty), id: "9", nickname: "An" },
+        gift: { ...sdk.Gift.decode(empty), id: "5655", name: "Rose", type: 1 },
+        giftId: "5655",
+        repeatCount: n,
+        repeatEnd: end,
+        groupId,
+      };
+      return normalizeTikTok(
+        "gift",
+        sdk.WebcastGiftMessage.decode(
+          sdk.WebcastGiftMessage.encode(raw).finish(),
+        ),
+      );
+    };
+    for (const group of ["77", ""]) {
+      for (let n = 1; n <= 5; n++) {
+        const event = packet(n, 0, group);
+        if (event) engine.ingest(event);
+      }
+      engine.ingest(packet(5, 1, group)!);
+    }
+    assert.equal(engine.snapshot().session.gifts[0].score, 10);
+    assert.equal(packet(1, 1, "78")!.type, "gift");
+  } finally {
+    store.close();
+  }
 });

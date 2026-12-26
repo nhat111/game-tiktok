@@ -63,22 +63,20 @@ export const comment = (
   text,
 });
 
-test("progress, cultivators and duplicate IDs survive closing and reopening SQLite", () => {
+test("progress and duplicate IDs survive closing and reopening SQLite", () => {
   const dir = mkdtempSync(join(tmpdir(), "tutien-test-")),
     db = join(dir, "test.sqlite");
   try {
     let store = new Store(db),
       engine = new Engine(store, () => 100000);
-    assert.equal(engine.ingest(comment("one")).result, "meditate");
+    assert.equal(engine.ingest(comment("one")).result, "heal");
     assert.equal(engine.snapshot().totals.meditate, 1);
-    assert.equal(engine.snapshot().realms[0].tuVi, 5);
     store.close();
 
     store = new Store(db);
     engine = new Engine(store, () => 101000);
     assert.equal(engine.snapshot().progress, 1);
     assert.equal(engine.snapshot().totals.meditate, 1);
-    assert.equal(engine.snapshot().realms[0].tuVi, 5);
     assert.equal(engine.ingest(comment("one")).result, "duplicate");
     store.close();
   } finally {
@@ -96,6 +94,8 @@ test("two WebSocket views receive the same authoritative event and reconnect sna
       readyState: WebSocket.OPEN as number,
       bufferedAmount: 0,
       send(data: string) {
+        // Gói trận đánh đi theo nhịp riêng, test này chỉ xem snapshot.
+        if (JSON.parse(data).type !== "snapshot") return;
         messages.push(JSON.parse(data));
         onMessage?.(data);
       },
@@ -183,10 +183,10 @@ test("two WebSocket views receive the same authoritative event and reconnect sna
     const [msg1, msg2] = await Promise.all([firstNext, secondNext]);
     assert.equal(msg1.state.progress, 1);
     assert.equal(msg1.state.totals.meditate, 1);
-    assert.equal(msg1.state.realms[0].userName, "Hàn Lập");
+    assert.equal(msg1.state.visitors[0].name, "Hàn Lập");
     assert.equal(msg2.state.progress, 1);
     assert.equal(msg2.state.totals.meditate, 1);
-    assert.equal(msg2.state.realms[0].userName, "Hàn Lập");
+    assert.equal(msg2.state.visitors[0].name, "Hàn Lập");
 
     const reconnect = createMockWs();
     assert.equal(reconnect.messages.length, 1);

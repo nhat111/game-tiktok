@@ -1812,3 +1812,60 @@ code {
   grid-template-columns: auto minmax(0, 1fr) auto;
   font-size: 1.9cqw;
 }
+
+.battle-hud {
+  position: absolute;
+  top: 6cqw;
+  left: 5%;
+  right: 5%;
+  text-align: center;
+}
+.battle-line {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: 1.5cqw;
+  color: #ecfdf5;
+  font-size: 3cqw;
+  line-height: 1.1;
+}
+.battle-line h2 {
+  font-size: 4cqw;
+  line-height: 1.1;
+  text-align: left;
+  color: #fef08a;
+}
+.battle-line strong {
+  font-weight: 600;
+}
+.battle-line span {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.battle-bar {
+  height: 1.5cqw;
+  margin-top: 0.5cqw;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(6, 32, 33, 0.75);
+}
+.battle-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #ff7a6b;
+  transition: width 0.2s linear;
+}
+.battle-bar.is-boss > span {
+  background: #fbbf24;
+}
+.battle-hud p {
+  margin-top: 0.3cqw;
+  color: #a7f3d0;
+  font-size: 1.75cqw;
+  line-height: 1.15;
+}
+.crowd-size select {
+  min-height: 40px;
+  font-size: 13px;
+}

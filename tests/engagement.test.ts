@@ -44,11 +44,8 @@ test("session boards count accepted actions and exact gift deltas; moderation an
       engine.ingest(event("sen", "a", "!phapbao")).result,
       "gift-required",
     );
-    assert.equal(
-      engine.ingest(event("meditate", "a", "!tu")).result,
-      "meditate",
-    );
-    assert.equal(engine.ingest(event("cool", "a", "!dan")).result, "cooldown");
+    assert.equal(engine.ingest(event("meditate", "a", "!tu")).result, "heal");
+    assert.equal(engine.ingest(event("cool", "a", "hồi")).result, "cooldown");
     engine.ingest(event("vow1", "b", "!daotam Nguyện cầu đạo tâm kiên định"));
     engine.ingest(event("vow2", "c", "!daotam Nguyện tu tiên đắc đạo"));
     assert.deepEqual(
@@ -60,11 +57,6 @@ test("session boards count accepted actions and exact gift deltas; moderation an
     assert.deepEqual(
       engine.snapshot().session.participation.map((e) => e.userId),
       ["a", "b"],
-    );
-    // User b also received +5 tuVi
-    assert.equal(
-      engine.snapshot().realms.find((r) => r.userId === "b")?.tuVi,
-      5,
     );
     engine.ingest(gift("g1", 1));
     engine.ingest(gift("g2", 3));
@@ -88,8 +80,6 @@ test("session boards count accepted actions and exact gift deltas; moderation an
     assert.equal(engine.snapshot().progress, lifetime);
     assert.deepEqual(engine.snapshot().session.gifts, []);
     assert.equal(engine.snapshot().prayers.length, 1);
-    // Cultivators still exist after session reset!
-    assert.ok(engine.snapshot().realms.length > 0);
   } finally {
     store.close();
   }
@@ -105,10 +95,7 @@ test("all scores survive the top five and mode changes reset only once", () => {
       engine.snapshot().session.participation.map((e) => e.userId),
       ["a", "b", "c", "d", "e"],
     );
-    engine.updateSettings({
-      ...engine.snapshot().settings,
-      cooldownSeconds: 0,
-    });
+    for (let ms = 0; ms < 20_000; ms += 200) engine.advance();
     engine.ingest(event("f2", "f", "!tu"));
     assert.deepEqual(engine.snapshot().session.participation[0], {
       userId: "f",

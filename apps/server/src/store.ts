@@ -11,7 +11,7 @@ export class Store {
     const version = this.db.prepare("PRAGMA user_version").get() as {
       user_version: number;
     };
-    if (version.user_version > 1) {
+    if (version.user_version > 2) {
       this.db.close();
       throw new Error(
         "Database schema is newer than this app; use the matching release.",
@@ -21,7 +21,9 @@ export class Store {
       CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, payload TEXT NOT NULL, result TEXT NOT NULL, received_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-      PRAGMA user_version=1;`);
+      CREATE TABLE IF NOT EXISTS players (source TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, level INTEGER NOT NULL, exp REAL NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(source,id)) WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS players_top ON players(source, level DESC, exp DESC, id);
+      PRAGMA user_version=2;`);
   }
   load<T>(): T | undefined {
     const row = this.db.prepare("SELECT value FROM state WHERE id=1").get() as

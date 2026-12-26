@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Engine } from "../apps/server/src/engine.ts";
 import { Store } from "../apps/server/src/store.ts";
 
-test("like and follow ceremonies identify their participant without changing cultivation", () => {
+test("like and follow ceremonies identify their participant without taking a seat", () => {
   const store = new Store(":memory:");
   try {
     const engine = new Engine(store, () => 1000);
@@ -32,9 +32,8 @@ test("like and follow ceremonies identify their participant without changing cul
       ],
     );
     assert.equal(state.progress, 0);
-    assert.equal(state.visitors.length, 1);
+    assert.equal(state.visitors.length, 0);
     assert.equal(state.totals.likes, 3);
-    assert.equal(state.realms[0].tuVi, 0);
   } finally {
     store.close();
   }

@@ -19,7 +19,9 @@ test("TikTok instructions, gift-only flowers and session boards synchronize and 
   await expect(
     overlay.getByRole("region", { name: "Bảng tri ân", exact: true }),
   ).toBeVisible();
-  await expect(overlay.getByText("!tu", { exact: true })).toBeVisible();
+  await expect(
+    overlay.getByText("đánh", { exact: true }).first(),
+  ).toBeVisible();
   expect(await overlay.getByRole("button").count()).toBe(0);
 
   const user = { id: "test-helper", name: "Thanh Huyền" };
@@ -43,8 +45,8 @@ test("TikTok instructions, gift-only flowers and session boards synchronize and 
   );
   await expect(overlay.getByTestId("progress-value")).toHaveText("0 / 100");
 
-  // !tu ("meditate") adds 1 progress and records participation
-  expect((await send("meditate-command", "!tu")).result).toBe("meditate");
+  // tu ("heal") adds 1 progress and records participation
+  expect((await send("meditate-command", "!tu")).result).toBe("heal");
   await expect(overlay.getByTestId("progress-value")).toHaveText("1 / 100");
   await expect(
     page
@@ -60,7 +62,7 @@ test("TikTok instructions, gift-only flowers and session boards synchronize and 
   await overlay.reload();
   await expect(overlay.locator(".stream-thanks")).toContainText("Vân Tiêu");
 
-  // mock-tien-dan (intensity 2, 25 points -> 75 tuVi) gives instant Hộ Pháp breakthrough
+  // Quà chỉ để cảm ơn: cộng điểm công huân, không đổi cấp.
   const tierUser = { id: "ho-phap-cultivator", name: "Bạch Tiểu Thuần" };
   await request.post("/api/events", {
     data: {
@@ -76,16 +78,13 @@ test("TikTok instructions, gift-only flowers and session boards synchronize and 
       final: true,
     },
   });
-  // 75 tuVi reaches Trúc Cơ (min 35 tuVi)
-  const stateWithBreakthrough = await (await request.get("/api/state")).json();
-  expect(
-    stateWithBreakthrough.realms.some(
-      (c: any) => c.userName === "Bạch Tiểu Thuần" && c.realmName === "Trúc Cơ",
-    ),
-  ).toBe(true);
+  const afterGift = await (await request.get("/api/state")).json();
+  expect(afterGift.visitors.find((v: any) => v.id === tierUser.id)?.level).toBe(
+    1,
+  );
   await expect(overlay.getByTestId("progress-value")).toHaveText("36 / 100");
 
-  // Session reset clears session boards while preserving total progress and cultivator realms
+  // Session reset clears session boards while preserving total progress and the people on the field
   await page
     .getByRole("button", { name: "Bắt đầu phiên mới", exact: true })
     .click();
@@ -99,11 +98,7 @@ test("TikTok instructions, gift-only flowers and session boards synchronize and 
 
   const stateAfterReset = await (await request.get("/api/state")).json();
   expect(stateAfterReset.progress).toBe(36);
-  expect(
-    stateAfterReset.realms.some(
-      (c: any) => c.userName === "Bạch Tiểu Thuần" && c.realmName === "Trúc Cơ",
-    ),
-  ).toBe(true);
+  expect(stateAfterReset.visitors.length).toBeGreaterThan(0);
 
   // Navigate to game view: verify sound control and zero operator buttons
   await page.goto("/game");

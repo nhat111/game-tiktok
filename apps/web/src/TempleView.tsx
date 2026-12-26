@@ -10,6 +10,7 @@ import { TempleClient } from "./api";
 import { mountGame } from "./game";
 import { Soundscape } from "./audio";
 import { StreamThanks } from "./Leaderboard";
+import { BattleHud } from "./BattleHud";
 
 export function TempleView({
   client,
@@ -213,10 +214,7 @@ export function TempleView({
             {connectionLabel}
           </span>
         </div>
-        <div className="temple-heading">
-          <h2>Đỉnh Linh Sơn</h2>
-          <p>Tụ linh vân hải, nhất niệm phi thăng.</p>
-        </div>
+        <BattleHud client={client} />
         <div className="temple-metrics">
           <span className="temple-attendance">
             <Users size={14} /> {state?.visitors.length ?? 0} đạo hữu
@@ -311,16 +309,16 @@ export function TempleView({
                 <>
                   <StreamThanks state={state} rotation={quietTipIndex} />
                   <p className="stream-comment-guide">
-                    Bình luận bất kỳ để nhập môn · <b>!tu</b> vận công ·{" "}
-                    <b>!dan</b> luyện đan
+                    Bình luận bất kỳ để vào sân · <b>đánh</b> ra chiêu ·{" "}
+                    <b>tu</b> hồi máu
                     <span>
                       {quietTipIndex % 2 === 0 ? (
                         <>
-                          <b>!dokiep</b> đột phá · <b>!phapbao</b> quà LIVE ·{" "}
-                          <b>!daotam</b> chờ duyệt
+                          <b>độ kiếp</b> ở cấp 10, 20, 30… · <b>!daotam</b> lời
+                          thề, chờ duyệt
                         </>
                       ) : (
-                        <>Tu luyện miễn phí · lời thề cần chưởng môn duyệt</>
+                        <>Đánh quái miễn phí · quà là để cảm ơn</>
                       )}
                     </span>
                   </p>
