@@ -27,6 +27,34 @@ Repo này lấy **Tu Tiên Online LIVE** làm bản gốc rồi phát triển ti
 
 Cổng 3001 đang bận thì chạy `$env:PORT=3002; npm.cmd run dev` rồi đổi số cổng trong địa chỉ. Dữ liệu nằm ở `data/tutien.sqlite`; muốn chơi lại từ đầu thì dừng game rồi xoá thư mục `data`.
 
+## Đánh quái, bước 1
+
+Người xem bình luận gì cũng vào sân, tu sĩ tự đánh. Mỗi ải có 4 đợt Cáo Lửa rồi tới boss Hổ Vương Tuyết Nha. Thắng boss thì lên ải, thua thì lùi một ải. Mỗi lần chạy lại game hoặc bắt đầu phiên mới thì đánh lại từ ải 1, còn cấp của từng người được giữ.
+
+| Người xem gõ | Việc xảy ra |
+| --- | --- |
+| Bất kỳ | Vào sân, hoặc ở lại thêm 8 phút |
+| `đánh`, `chém`, `d` | Ra chiêu mạnh gấp 3, hồi 10 giây |
+| `tu`, `hồi` | Hồi 25% máu bản thân, hồi 20 giây |
+| `độ kiếp` | Qua cảnh giới ở cấp 10, 20, 30… khi đủ EXP |
+| `!daotam <lời thề>` | Gửi lời thề, chờ duyệt |
+
+Có dấu hay không dấu, chữ hoa hay thường, thêm `!` đều được, nhưng cả bình luận phải là lệnh. Quà mới chỉ có lời cảm ơn và điểm công huân, chưa tăng sức đánh. Chưa có: phái Thạch Giáp và Thanh Mộc, quái khác, phá chiêu boss, đồ, tổ đội, PK.
+
+### Cách test
+
+Chạy game như mục trên. Nếu đang ở bản cũ: Ctrl+C, `git pull`, `npm.cmd ci --ignore-scripts`, rồi `npm.cmd run dev`.
+
+1. Mở http://127.0.0.1:3001/admin. Ở mục **Tương tác thử**, bấm **Vào sân**. Lò luyện đan ở giữa biến mất, một tu sĩ hiện ra ở hàng trước, khoảng một giây sau có 3 Cáo Lửa.
+2. Bấm **Ra chiêu**. Một tia kiếm lớn bay lên, số sát thương hiện trên đầu quái. Bấm lại ngay thì báo "Chiêu chưa hồi".
+3. Chọn **15 người giả** rồi bấm **Chạy mô phỏng**. Mở thêm http://127.0.0.1:3001/game để xem khung dọc. Khoảng 2 phút là gặp boss, thắng thì hiện "Qua ải" kèm tên người đánh mạnh nhất.
+4. Chờ có người lên cấp 5 trở lên, nhìn **Bảng Phong Thần Cảnh Giới**. Ctrl+C dừng game, chạy lại, rồi bấm **Chạy mô phỏng**: mọi người vào lại với cấp cũ, ải quay về 1.
+5. Thử **40 người giả**: hình tu sĩ nhỏ lại để đủ 8 hàng.
+
+Lần đầu chạy bản này, file dữ liệu cũ được chuyển sang dạng mới: cấp = cảnh giới × 10 + 1. Bản cũ không mở lại được file đã chuyển, nên muốn giữ đường lui thì chép thư mục `data` ra chỗ khác trước.
+
+Số liệu nằm trong `packages/shared/src/combat.ts`. Đổi số xong thì chạy `npx.cmd tsx scripts/sim-danh-quai.ts groups` để xem trận còn vừa sức không.
+
 ## Mở thử trên điện thoại bằng Render
 
 Bản này để xem thử trên điện thoại, chỉ chạy mô phỏng. Lúc live thật thì chạy trên PC như trên. Làm được hết trên trình duyệt điện thoại, và Render ghi gói free không cần thẻ. Nếu trang đòi thẻ thì dừng lại, đừng nhập.
@@ -51,6 +79,7 @@ Nên biết trước:
 - Bản gốc: https://github.com/mashupsolution/tu-tien-online của **mashupsolution**, commit `5da3114`. Lịch sử commit gốc được giữ nguyên trong repo này.
 - Repo gốc **không có file LICENSE**. Chủ repo trả lời trong [issue #1](https://github.com/mashupsolution/tu-tien-online/issues/1) (8/11/2026) rằng game phát hành theo giấy phép **MIT**, được tự do sửa. Trước khi bán hay phát hành, nên xin tác giả thêm file LICENSE để có giấy tờ rõ ràng.
 - `tiktok-live-connector` được ghim ở **2.4.0 (MIT)**. Từ 2.4.1 thư viện này là AGPL-3.0, phát hành game kèm nó thì phải mở mã nguồn, nên đừng nâng cấp nếu muốn giữ kín code.
+- Hình Cáo Lửa và Hổ Vương lấy từ bộ hình **JadePass-HTML5** của Wanghl-WHU, giấy phép MIT, xem `docs/licenses/jadepass-LICENSE`.
 - Giấy phép của các phần khác nằm trong `docs/licenses/`; mỗi thư viện npm kèm giấy phép riêng trong `node_modules`.
 
 ## Khác với bản gốc
@@ -60,7 +89,7 @@ Nên biết trước:
 
 ---
 
-Phần dưới là README của bản gốc.
+Phần dưới là README của bản gốc. Lệnh, tu vi, cảnh giới và tác dụng của quà ghi ở đó đã được thay bằng phần đánh quái ở trên.
 
 ## Tu Tiên Online LIVE — Đỉnh Linh Sơn Vân Hải
 

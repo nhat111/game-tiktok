@@ -48,7 +48,7 @@ function RealmRows({ realms }: { realms: CultivatorSummary[] }) {
             {cultivator.userName}
             <small className="stream-realm-name">{cultivator.realmName}</small>
           </span>
-          <strong>{cultivator.tuVi.toLocaleString("vi-VN")}</strong>
+          <strong>Cấp {cultivator.level}</strong>
         </li>
       ))}
     </ol>
@@ -113,8 +113,8 @@ export function AdminLeaderboards({ state }: { state?: Snapshot }) {
         {state
           ? new Date(state.session.startedAt).toLocaleString("vi-VN")
           : "—"}
-        . Điểm cống hiến tính theo điểm linh bảo và công phu tu luyện đã cấu
-        hình.
+        . Công huân tính theo điểm quà đã cấu hình, tinh tấn tính theo số lệnh
+        đánh và tu.
       </p>
       <div className="admin-thanks-columns">
         <div>
@@ -143,11 +143,11 @@ export function AdminLeaderboards({ state }: { state?: Snapshot }) {
                         color: "#16534e",
                       }}
                     >
-                      {entry.realmName} ·{" "}
-                      {Math.round(entry.breakthroughChance * 100)}%
+                      {entry.realmName} · EXP {Math.floor(entry.expRatio * 100)}
+                      %
                     </small>
                   </span>
-                  <strong>{entry.tuVi.toLocaleString("vi-VN")}</strong>
+                  <strong>Cấp {entry.level}</strong>
                 </li>
               ))}
             </ol>

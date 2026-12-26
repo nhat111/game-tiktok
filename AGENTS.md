@@ -1,5 +1,7 @@
 # Tu Tiên Online LIVE — agent instructions
 
+> **This fork:** combat (README, "Đánh quái, bước 1") replaces the old tu vi, realm and gift-breakthrough rules below. Rules live in `packages/shared/src/combat.ts`, the server loop in `apps/server/src/battle.ts`, drawing in `apps/web/src/battleLayer.ts`. Use npm only.
+
 Read `docs/STATUS.md` first, then the active phase in `docs/IMPLEMENTATION_PLAN.md`. Load only skills and source needed for that phase. Finish one phase and its acceptance checks before advancing. Update STATUS at every phase boundary and before ending a session, including failures and the next concrete action.
 
 The local release is complete. Use README for startup/OBS/backup, `docs/SKILLS.md` for skill provenance, and `docs/qa/` for verification evidence. DESIGN.md and `.impeccable/design.json` capture the implemented visual system. Reuse an existing local server; do not reopen completed phases unless the user requests changes or a concrete regression is found.

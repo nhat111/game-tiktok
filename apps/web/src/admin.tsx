@@ -78,13 +78,17 @@ const icons: Record<Action, typeof Sparkles> = {
   vow: Heart,
 };
 
-const commands: Record<Action, string> = {
-  meditate: "!tu",
-  elixir: "!dan",
-  sword: "!phapbao",
-  tribulation: "!dokiep",
-  vow: "!daotam",
-};
+/** Lệnh thử: gửi đúng chữ mà người xem sẽ gõ. */
+const testCommands = [
+  { text: "đánh", label: "Ra chiêu", action: "sword" },
+  { text: "tu", label: "Hồi máu", action: "meditate" },
+  { text: "độ kiếp", label: "Độ kiếp", action: "tribulation" },
+  { text: "chào mọi người", label: "Vào sân", action: "vow" },
+] as const;
+
+const crowdSizes = [1, 5, 15, 40];
+const crowdName = (n: number) =>
+  names[n % names.length] + (n >= names.length ? " II" : "");
 
 function makeEvent(
   type: LiveEvent["type"],
@@ -110,11 +114,18 @@ const resultLabels: Record<string, string> = {
   vow: "Đạo tâm",
   "tribulation-success": "Đột phá thành công",
   "tribulation-fail": "Độ kiếp thất bại",
-  "insufficient-tuvi": "Chưa đủ tu vi",
-  "max-realm": "Đã đạt đỉnh Chân Tiên",
-  received: "Bái sơn",
-  cooldown: "Đang hồi chân khí",
-  ignored: "Bình luận",
+  skill: "Ra chiêu",
+  heal: "Hồi máu",
+  down: "Đang trọng thương, chờ đứng dậy",
+  "no-target": "Chưa có quái, chờ đợt sau",
+  "not-ready": "Chưa tới lúc độ kiếp",
+  "rite-ok": "Độ kiếp thành công",
+  "rite-fail": "Độ kiếp hụt, lần sau dễ hơn",
+  "field-full": "Sân đầy",
+  "not-yet": "Lệnh này chưa mở",
+  received: "Vào phòng",
+  cooldown: "Chiêu chưa hồi",
+  ignored: "Bình luận, đứng trên sân",
   "pending-approval": "Chờ khắc đạo tâm",
   "empty-prayer": "Chưa có lời thề",
   "streak-already-counted": "Chuỗi đã ghi nhận",
@@ -131,6 +142,7 @@ export function Admin() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [running, setRunning] = useState(false);
+  const [crowd, setCrowd] = useState(15);
   const [sessionResetArmed, setSessionResetArmed] = useState(false);
 
   const [narratorStatus, setNarratorStatus] = useState<{
@@ -264,24 +276,12 @@ export function Admin() {
     }
   }
 
-  async function sendAction(action: Action) {
-    const result = await api<{ result: string }>(
+  async function sendComment(text: string) {
+    const { result } = await api<{ result: string }>(
       "events",
-      makeEvent("comment", name, {
-        text: `${commands[action]}${action === "vow" ? ` ${prayer}` : ""}`,
-      }),
+      makeEvent("comment", name, { text }),
     );
-    setToast(
-      result.result === "cooldown"
-        ? `Đạo hữu đang hồi chân khí (${state?.settings.cooldownSeconds ?? 10}s).`
-        : result.result === "pending-approval"
-          ? "Đã gửi lời thề vào hàng chờ khắc bia đạo tâm."
-          : result.result === "insufficient-tuvi"
-            ? "Chưa đủ tu vi để độ kiếp."
-            : result.result === "max-realm"
-              ? "Đã đạt đỉnh Chân Tiên."
-              : `${actionLabels[action]} · Đã phát`,
-    );
+    setToast(`${name}: ${resultLabels[result] ?? result}`);
   }
 
   async function updateCamera(camera: Settings["camera"]) {
@@ -302,23 +302,23 @@ export function Admin() {
     const tick = async () => {
       try {
         if (index === 0) {
-          for (let n = 0; n < 24 && active; n++) {
+          for (let n = 0; n < crowd && active; n++)
             await api(
               "events",
               makeEvent(
-                "join",
-                names[n % names.length],
-                {},
+                "comment",
+                crowdName(n),
+                { text: "cho vào với" },
                 `demo:visitor:${n}`,
               ),
             );
-          }
         }
         if (!active) return;
         const n = index++;
-        const user = names[n % names.length];
+        const who = Math.floor(Math.random() * crowd);
+        const user = crowdName(who);
 
-        if (n % 4 === 0) {
+        if (n % 20 === 19) {
           const currentGiftId = giftIdRef.current || "mock-linh-thach";
           const currentGiftName =
             mappingsRef.current?.find((m) => m.giftId === currentGiftId)
@@ -335,18 +335,19 @@ export function Admin() {
                 streakId: crypto.randomUUID(),
                 final: true,
               },
-              `demo:visitor:${n % 24}`,
+              `demo:visitor:${who}`,
             ),
           );
         } else {
-          const cmd = ["!tu", "!dan", "!dokiep"][n % 3];
+          const text = n % 10 === 4 ? "độ kiếp" : n % 5 === 2 ? "tu" : "đánh";
           await api(
             "events",
-            makeEvent("comment", user, { text: cmd }, `demo:visitor:${n % 24}`),
+            makeEvent("comment", user, { text }, `demo:visitor:${who}`),
           );
         }
 
-        if (active) timer = setTimeout(tick, 1800);
+        // Mỗi người giả gõ trung bình 30 giây một lần, như lúc mô phỏng số liệu.
+        if (active) timer = setTimeout(tick, 30_000 / crowd);
       } catch (e) {
         if (active) {
           setRunning(false);
@@ -360,7 +361,7 @@ export function Admin() {
       active = false;
       clearTimeout(timer);
     };
-  }, [running]);
+  }, [running, crowd]);
 
   const setSetting = <K extends keyof Settings>(key: K, value: Settings[K]) => {
     draftDirty.current = true;
@@ -549,8 +550,8 @@ export function Admin() {
                     <span className="tag">Cục bộ</span>
                   </div>
                   <p className="description">
-                    Gửi tương tác tu vi hoặc ban linh bảo để chứng kiến tiên
-                    cảnh chuyển động.
+                    Đóng vai một người xem: gõ tên, rồi bấm lệnh như họ bình
+                    luận trên live.
                   </p>
                   <fieldset disabled={!connected || busy}>
                     <label className="field-label" htmlFor="viewer-name">
@@ -566,26 +567,19 @@ export function Admin() {
                       required
                     />
                     <div className="action-grid">
-                      {(
-                        [
-                          "meditate",
-                          "elixir",
-                          "sword",
-                          "tribulation",
-                        ] as Action[]
-                      ).map((action) => {
+                      {testCommands.map(({ text, label, action }) => {
                         const Icon = icons[action];
                         return (
                           <button
-                            key={action}
+                            key={text}
                             className={`action-button ${action}`}
                             disabled={!name.trim()}
-                            onClick={() => void run(() => sendAction(action))}
-                            aria-label={`${actionLabels[action]} ${commands[action]}`}
+                            onClick={() => void run(() => sendComment(text))}
+                            aria-label={`${label}, gõ ${text}`}
                           >
                             <Icon size={25} strokeWidth={1.5} />
-                            <strong>{actionLabels[action]}</strong>
-                            <code>{commands[action]}</code>
+                            <strong>{label}</strong>
+                            <code>{text}</code>
                           </button>
                         );
                       })}
@@ -664,7 +658,9 @@ export function Admin() {
                       <button
                         aria-label="Gửi lời cầu nguyện"
                         disabled={!prayer.trim() || !name.trim()}
-                        onClick={() => void run(() => sendAction("vow"))}
+                        onClick={() =>
+                          void run(() => sendComment(`!daotam ${prayer}`))
+                        }
                       >
                         <Send size={18} />
                       </button>
@@ -752,10 +748,24 @@ export function Admin() {
                       {running ? <Pause size={17} /> : <Play size={17} />}
                       {running ? "Dừng mô phỏng" : "Chạy mô phỏng"}
                     </button>
+                    <label className="crowd-size">
+                      <select
+                        aria-label="Số người giả"
+                        value={crowd}
+                        disabled={running}
+                        onChange={(e) => setCrowd(Number(e.target.value))}
+                      >
+                        {crowdSizes.map((size) => (
+                          <option key={size} value={size}>
+                            {size} người giả
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     <span>
                       {running
-                        ? "24 đệ tử đang tọa thiền và tu luyện tại Linh Sơn."
-                        : "Tự động tạo đệ tử và nhịp tu luyện mẫu."}
+                        ? "Đang đánh quái. Đóng trang này thì họ ngừng gõ lệnh."
+                        : "Tự vào sân và gõ lệnh như người xem."}
                     </span>
                   </div>
                 </section>
@@ -768,14 +778,14 @@ export function Admin() {
                     <strong>
                       {state?.totals.meditate.toLocaleString("vi-VN") ?? 0}
                     </strong>
-                    <span>Vận công</span>
+                    <span>Hồi máu</span>
                   </div>
                   <div>
                     <Flame />
                     <strong>
-                      {state?.totals.elixir.toLocaleString("vi-VN") ?? 0}
+                      {state?.totals.strikes.toLocaleString("vi-VN") ?? 0}
                     </strong>
-                    <span>Luyện đan</span>
+                    <span>Ra chiêu</span>
                   </div>
                   <div>
                     <Compass />

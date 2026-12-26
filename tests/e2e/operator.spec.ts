@@ -14,7 +14,9 @@ test("operator interactions synchronize game and overlay; reconnect takes a fres
   const overlay = await context.newPage();
   await overlay.goto("/overlay");
   await page.getByLabel("Tên khách", { exact: true }).fill("Vân Tiêu");
-  await page.getByRole("button", { name: "Vận công !tu", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Hồi máu, gõ tu", exact: true })
+    .click();
   await expect(overlay.getByTestId("progress-value")).toHaveText("1 / 100");
   await page.getByRole("button", { name: "Gửi quà", exact: true }).click();
   await expect(overlay.getByTestId("progress-value")).toHaveText("11 / 100");
@@ -30,21 +32,9 @@ test("operator interactions synchronize game and overlay; reconnect takes a fres
   await expect(overlay.getByTestId("progress-value")).toHaveText("21 / 100");
   expect(await overlay.getByRole("button").count()).toBe(0);
 
-  // Xianxia !tu → !dokiep breakthrough synchronization between admin and overlay
-  await page.getByLabel("Tên khách", { exact: true }).fill("Hàn Lập");
-  await page.getByRole("button", { name: "Vận công !tu", exact: true }).click();
-  await page.getByRole("button", { name: "Vận công !tu", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Độ kiếp !dokiep", exact: true })
-    .click();
-  const note = overlay.locator(".offering-note");
-  await expect(note).toContainText(/Đột phá Luyện Khí|Hộ trận cản lôi/);
-  if ((await note.getByText("Hộ trận cản lôi").count()) > 0) {
-    await page
-      .getByRole("button", { name: "Độ kiếp !dokiep", exact: true })
-      .click();
-  }
-  await expect(note).toContainText("Đột phá Luyện Khí!");
+  // Trận đánh hiện cùng lúc ở overlay và bản xem trước.
+  await expect(overlay.getByTestId("battle-hud")).toContainText("Ải 1");
+  await expect(page.getByTestId("battle-hud")).toContainText("Ải 1");
 });
 
 test("prayer approval gates public text and rejected prayers remain private", async ({
@@ -151,7 +141,7 @@ test("simulation can start and stop; API rejects invalid and cross-origin events
     .getByRole("button", { name: "Chạy mô phỏng", exact: true })
     .click();
   await page.waitForFunction(
-    () => window.__TEMPLE_STATS__?.visibleVisitors === 24,
+    () => window.__TEMPLE_STATS__?.visibleVisitors === 15,
   );
   await page
     .getByRole("button", { name: "Dừng mô phỏng", exact: true })

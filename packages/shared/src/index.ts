@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Kind } from "./combat.ts";
 
 export const actionSchema = z.enum([
   "meditate",
@@ -113,14 +114,18 @@ export function nextRealm(index: number): RealmTier | undefined {
   return undefined;
 }
 
+/** Cứ 10 cấp là một cảnh giới: cấp 1 đến 10 là Phàm Nhân, 11 đến 20 là Luyện Khí. */
+export const realmOf = (level: number) =>
+  Math.max(0, Math.min(REALMS.length - 1, Math.floor((level - 1) / 10)));
+
 export interface CultivatorSummary {
   userId: string;
   userName: string;
-  tuVi: number;
+  level: number;
+  /** 0 đến 1, phần EXP đã có của cấp này. */
+  expRatio: number;
   realmIndex: number;
   realmName: string;
-  bottlenecked: boolean;
-  breakthroughChance: number;
 }
 
 const base = {
@@ -239,7 +244,7 @@ export interface Visitor {
   expiresAt: number;
   realmIndex: number;
   realmName: string;
-  tuVi: number;
+  level: number;
 }
 
 export interface Ceremony {
@@ -319,6 +324,7 @@ export interface Snapshot {
   milestones: number[];
   totals: {
     visits: number;
+    strikes: number;
     meditate: number;
     elixir: number;
     sword: number;
@@ -339,10 +345,42 @@ export interface AdminSnapshot extends Snapshot {
   pendingPrayers: Prayer[];
 }
 
-export type SocketMessage = {
-  type: "snapshot";
-  state: Snapshot | AdminSnapshot;
-};
+/** Hiệu ứng trong một nhịp đánh. slot là số ghế, -1 là người vừa rời sân. */
+export type CombatFx =
+  | {
+      t: "hit";
+      from: number;
+      to: number;
+      dmg: number;
+      crit: boolean;
+      skill: boolean;
+    }
+  | { t: "hurt"; from: number; to: number[] }
+  | { t: "heal"; to: number; amount: number }
+  | { t: "level"; slot: number; level: number }
+  | { t: "wave"; stage: number; wave: number; boss: boolean }
+  | { t: "end"; win: boolean; stage: number; boss: boolean; best: string };
+
+/** Gửi 5 lần mỗi giây, tách khỏi Snapshot. */
+export interface CombatPacket {
+  stage: number;
+  wave: number;
+  waves: number;
+  fighting: boolean;
+  boss: string | null;
+  /** 0 đến 1, máu còn lại của cả đợt. */
+  hp: number;
+  /** Đang đánh: thời gian còn lại của đợt. Đang nghỉ: bao lâu nữa quái tới. */
+  leftMs: number;
+  mobs: { id: number; kind: Kind; hp: number }[];
+  /** [số ghế, phần trăm máu] */
+  fighters: [number, number][];
+  fx: CombatFx[];
+}
+
+export type SocketMessage =
+  | { type: "snapshot"; state: Snapshot | AdminSnapshot }
+  | { type: "combat"; combat: CombatPacket };
 
 export const actionLabels: Record<Action, string> = {
   meditate: "Vận công",

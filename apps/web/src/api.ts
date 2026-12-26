@@ -1,4 +1,5 @@
 import type {
+  CombatPacket,
   Snapshot,
   SocketMessage,
 } from "../../../packages/shared/src/index.ts";
@@ -25,6 +26,7 @@ export class TempleClient {
   state?: Snapshot;
   connected = false;
   private listeners = new Set<() => void>();
+  private combatListeners = new Set<(packet: CombatPacket) => void>();
   private socket?: WebSocket;
   private retry?: ReturnType<typeof setTimeout>;
   private closed = false;
@@ -49,6 +51,13 @@ export class TempleClient {
       this.listeners.delete(listener);
     };
   };
+  /** Gói trận đánh tới 5 lần mỗi giây nên đi đường riêng, không làm vẽ lại cả trang. */
+  subscribeCombat = (listener: (packet: CombatPacket) => void) => {
+    this.combatListeners.add(listener);
+    return () => {
+      this.combatListeners.delete(listener);
+    };
+  };
   private notify() {
     for (const listener of this.listeners) listener();
   }
@@ -63,7 +72,8 @@ export class TempleClient {
         this.connected = true;
         this.attempt = 0;
         this.notify();
-      }
+      } else if (message.type === "combat")
+        for (const listener of this.combatListeners) listener(message.combat);
     };
     this.socket.onclose = () => {
       this.connected = false;
@@ -85,5 +95,6 @@ export class TempleClient {
     clearInterval(this.keepAlive);
     this.socket?.close();
     this.listeners.clear();
+    this.combatListeners.clear();
   }
 }

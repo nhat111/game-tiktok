@@ -9,6 +9,7 @@ import {
   tiktokConfigInputSchema,
   type TikTokConfig,
 } from "../../../packages/shared/src/index.ts";
+import { CFG } from "../../../packages/shared/src/combat.ts";
 import { Store } from "./store.ts";
 import { Engine } from "./engine.ts";
 import { Narrator } from "./narrator.ts";
@@ -97,6 +98,32 @@ export function createTempleApp(
     for (const client of wss.clients) send(client);
   }, 2000);
   heartbeat.unref();
+  let idleTicks = 0,
+    combatFailed = false;
+  const combatTimer = setInterval(() => {
+    try {
+      const combat = engine.advance();
+      combatFailed = false;
+      // Sân trống thì chỉ báo hai giây một lần.
+      if (!combat.fighters.length && ++idleTicks % 10) return;
+      const message = JSON.stringify({ type: "combat", combat });
+      for (const client of wss.clients)
+        // Máy xem bị chậm thì bỏ gói này, gói sau có đủ trạng thái mới.
+        if (
+          client.readyState === WebSocket.OPEN &&
+          client.bufferedAmount < 64 * 1024
+        )
+          client.send(message);
+    } catch (error) {
+      if (!combatFailed)
+        console.error(
+          "Trận đánh gặp lỗi, sẽ thử lại:",
+          error instanceof Error ? error.message : "UnknownError",
+        );
+      combatFailed = true;
+    }
+  }, CFG.tickMs);
+  combatTimer.unref();
   let connector: LiveConnector = new MockConnector((e) => engine.ingest(e));
   let switching = false;
   app.get("/api/narrator", async (_req, res) =>
@@ -332,6 +359,7 @@ export function createTempleApp(
     wss,
     async close() {
       clearInterval(heartbeat);
+      clearInterval(combatTimer);
       await narrator.close();
       await connector.stop();
       for (const client of wss.clients) client.terminate();
@@ -341,6 +369,7 @@ export function createTempleApp(
           server.close((err) => (err ? reject(err) : resolve())),
         );
       else server.close();
+      engine.battle.flush();
       store.close();
     },
   };

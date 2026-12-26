@@ -1,4 +1,5 @@
 import { test, expect, seed, fixedTime } from "./fixture";
+import { need, newSave } from "../../packages/shared/src/combat.ts";
 
 for (const scenario of [
   { count: 0, width: 1080, height: 1920 },
@@ -77,17 +78,21 @@ test("breakthrough uses the bounded upper information slot", async ({
   await page.setViewportSize({ width: 1080, height: 1920 });
   await page.goto("/overlay");
   await page.waitForFunction(() => window.__TEMPLE_STATS__?.ready);
+  temple.engine.battle.players.put(
+    "mock",
+    [{ ...newSave("ready", "Hàn Lập", "kiem", 20), exp: need(20), fails: 5 }],
+    fixedTime,
+  );
+  // Sân đang đủ 40 người, nên mở một phiên mới chỉ có người sắp độ kiếp.
+  temple.engine.battle.reset("tiktok");
+  temple.engine.battle.reset("mock");
   temple.engine.ingest({
-    id: "presentation-gift",
-    type: "gift",
+    id: "presentation-rite",
+    type: "comment",
     source: "mock",
     timestamp: fixedTime,
-    user: { id: "seed:0", name: "Vân Tiêu" },
-    giftId: "mock-tien-dan",
-    giftName: "Cửu Chuyển Kim Đan",
-    count: 1,
-    streakId: "presentation",
-    final: true,
+    user: { id: "ready", name: "Hàn Lập" },
+    text: "độ kiếp",
   });
   await expect(page.locator(".offering-note")).toContainText("Đột phá Trúc Cơ");
   const slot = (await page.getByTestId("stream-information").boundingBox())!;
@@ -106,7 +111,8 @@ test("40 persistent nameplates fit the wide scene without row or label collision
   seed(temple, 40);
   temple.engine.ingest({
     id: "long-name",
-    type: "join",
+    type: "comment",
+    text: "hi",
     source: "mock",
     timestamp: fixedTime,
     user: {
@@ -173,7 +179,8 @@ test("arrivals settle, reloaded participants stay seated, and likes target their
   const user = { id: "new-arrival", name: "Tô Minh" };
   temple.engine.ingest({
     id: "arrival",
-    type: "join",
+    type: "comment",
+    text: "hi",
     source: "mock",
     timestamp: fixedTime,
     user,
@@ -249,7 +256,8 @@ test("reduced motion seats new arrivals immediately", async ({
   await page.waitForFunction(() => window.__TEMPLE_STATS__?.ready);
   temple.engine.ingest({
     id: "reduced-arrival",
-    type: "join",
+    type: "comment",
+    text: "hi",
     source: "mock",
     timestamp: fixedTime,
     user: { id: "reduce", name: "Lạc Tuyết" },

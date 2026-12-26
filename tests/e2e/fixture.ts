@@ -272,7 +272,8 @@ export function seed(temple: ReturnType<typeof createTempleApp>, count = 24) {
     temple.engine.ingest({
       id: `seed:${i}`,
       timestamp: fixedTime,
-      type: "join",
+      type: "comment",
+      text: "hi",
       source: "mock",
       user: { id: `seed:${i}`, name: names[i % names.length] },
     });
