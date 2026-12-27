@@ -4,8 +4,8 @@ import type {
   AdminSnapshot,
   Snapshot,
 } from "../../../packages/shared/src/index.ts";
-export function useTemple(admin = false) {
-  const [client] = useState(() => new TempleClient(admin));
+export function useTemple(role?: "admin" | "play") {
+  const [client] = useState(() => new TempleClient(role));
   const [state, setState] = useState<Snapshot | AdminSnapshot>();
   const [connected, setConnected] = useState(false);
   useEffect(() => {

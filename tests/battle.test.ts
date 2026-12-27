@@ -298,3 +298,51 @@ test("only a whole comment is a command, with or without accents, case or marks"
   for (const text of ["đánh đi anh em", "", "constructor", "123", "tu sĩ"])
     assert.equal(parseCommand(text), undefined, text);
 });
+
+test("a player sees its own level, health and cooldowns, and cannot skip them", () => {
+  const { engine, run } = room();
+  const me = () => engine.battle.status("web:me")!;
+  assert.equal(engine.battle.status("web:me"), null);
+  engine.ingest(say("web:me", "cho vào với"));
+  assert.deepEqual(
+    { ...me(), slot: 0 },
+    {
+      name: "Tên web:me",
+      slot: 0,
+      level: 1,
+      realmName: "Phàm Nhân",
+      exp: 0,
+      need: need(1),
+      hp: me().maxHp,
+      maxHp: me().maxHp,
+      skillMs: 0,
+      healMs: 0,
+      reviveMs: 0,
+      riteReady: false,
+    },
+  );
+  run(2000);
+  assert.equal(engine.ingest(say("web:me", "đánh")).result, "skill");
+  assert.equal(me().skillMs, CFG.skillCdMs);
+  run(4000);
+  assert.equal(me().skillMs, CFG.skillCdMs - 4000);
+  assert.equal(engine.ingest(say("web:me", "đánh")).result, "cooldown");
+  assert.equal(engine.ingest(say("web:me", "độ kiếp")).result, "not-ready");
+  assert.equal(engine.ingest(say("web:me", "tu")).result, "heal");
+  assert.equal(me().healMs, CFG.healCdMs);
+
+  const combat = engine.battle["combat"];
+  const fighter = combat.field.get("web:me")!;
+  fighter.hp = 0;
+  fighter.downUntil = combat.now + CFG.reviveMs;
+  assert.deepEqual([me().hp, me().reviveMs], [0, CFG.reviveMs]);
+  assert.equal(engine.ingest(say("web:me", "đánh")).result, "down");
+  let up = false;
+  run(CFG.reviveMs + CFG.restMs + 1000, () => {
+    if (me().hp > 0) up ||= me().reviveMs === 0;
+  });
+  assert.ok(up);
+
+  run(CFG.leaveMs + 60_000);
+  assert.equal(engine.battle.status("web:me"), null);
+});

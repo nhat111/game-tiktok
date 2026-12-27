@@ -116,7 +116,7 @@ function play(viewers: number, ms: number, each?: (p: CombatPacket) => void) {
     layer.receive(packet);
     each?.(packet);
     for (let frame = 0; frame < 4; frame++) {
-      layer.update(t + frame * 50, false);
+      layer.update(t + frame * 50, false, 2);
       for (const text of fake.texts)
         if (text.visible && String(text.text).includes("ải"))
           banners.add(text.text);

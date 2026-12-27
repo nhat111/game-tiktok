@@ -313,7 +313,7 @@ export class BattleLayer {
     }
   }
 
-  update(time: number, still: boolean) {
+  update(time: number, still: boolean, mine?: number) {
     this.time = time;
     this.bars.clear();
     this.rays.clear();
@@ -366,6 +366,28 @@ export class BattleLayer {
           hp < 35 ? 0xff7a6b : 0x6ee7b7,
           1,
         );
+      if (seat && slot === mine) {
+        const top = seat.y - seat.size - (still ? 0 : Math.sin(time / 250) * 6);
+        this.bars
+          .fillStyle(0x062021, 0.8)
+          .fillTriangle(
+            seat.x - 30,
+            top - 40,
+            seat.x + 30,
+            top - 40,
+            seat.x,
+            top,
+          )
+          .fillStyle(0xfef08a, 1)
+          .fillTriangle(
+            seat.x - 22,
+            top - 36,
+            seat.x + 22,
+            top - 36,
+            seat.x,
+            top - 8,
+          );
+      }
     }
 
     this.shots = this.shots.filter((ray) => time - ray.at < ray.ms);

@@ -338,6 +338,8 @@ export interface Snapshot {
   prayers: Prayer[];
   recent: EventRecord[];
   connector: ConnectorStatus;
+  /** Trang chơi chung, do server thêm vào lúc gửi. */
+  play?: PlayStatus;
 }
 
 export interface AdminSnapshot extends Snapshot {
@@ -378,7 +380,39 @@ export interface CombatPacket {
   fx: CombatFx[];
 }
 
+/** Chỉ số của một người, cho trang chơi chung. Thời gian tính bằng mili giây còn lại. */
+export interface FighterStatus {
+  name: string;
+  slot: number;
+  level: number;
+  realmName: string;
+  exp: number;
+  need: number;
+  hp: number;
+  maxHp: number;
+  skillMs: number;
+  healMs: number;
+  reviveMs: number;
+  riteReady: boolean;
+}
+
+export interface PlayStatus {
+  open: boolean;
+  /** Chỉ trang quản trị mới nhận danh sách này. */
+  players?: { id: string; name: string; level: number }[];
+}
+/** Server trả lời riêng cho một người ở trang chơi chung. */
+export interface PlayUpdate {
+  /** Mã bí mật của nhân vật, trình duyệt giữ lại để lần sau nhận đúng nhân vật. */
+  token?: string;
+  /** null nghĩa là không còn trên sân. */
+  fighter?: FighterStatus | null;
+  result?: string;
+  error?: string;
+}
+
 export type SocketMessage =
+  | { type: "play"; play: PlayUpdate }
   | { type: "snapshot"; state: Snapshot | AdminSnapshot }
   | { type: "combat"; combat: CombatPacket };
 

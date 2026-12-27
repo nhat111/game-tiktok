@@ -63,11 +63,11 @@ try {
   assert.equal(js.status, 200);
   assert.ok((await js.arrayBuffer()).byteLength > 100_000);
 
-  const music = await fetch(`${base}/assets/music.mp3`, {
+  const image = await fetch(`${base}/assets/linh-son-hall.webp`, {
     headers: { range: "bytes=0-99" },
   });
-  assert.equal(music.status, 206);
-  assert.equal((await music.arrayBuffer()).byteLength, 100);
+  assert.equal(image.status, 206);
+  assert.equal((await image.arrayBuffer()).byteLength, 100);
   assert.equal((await fetch(`${base}/assets/tu-linh-dinh.webp`)).status, 200);
   assert.equal((await fetch(`${base}/assets/missing.png`)).status, 404);
   assert.equal((await fetch(`${base}/api/missing`)).status, 404);
